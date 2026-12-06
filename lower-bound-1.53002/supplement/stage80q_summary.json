@@ -1,0 +1,69 @@
+{
+  "M": 20,
+  "denominator": 100000,
+  "c0": "6120099/4000000",
+  "max_mu": "3966091/2000000",
+  "max_mu_by_height": [
+    "3966091/2000000",
+    "1242399/1000000",
+    "5430253/6000000",
+    "2714657/4000000",
+    "10717047/20000000",
+    "520381/1200000"
+  ],
+  "H_cut": 6,
+  "primitive_tail_upper": "669569/700000",
+  "sup_K_upper": "997999933/1000000000",
+  "xi_lower": "33909/2000000",
+  "eta_lower": "2000067/1000000000",
+  "boxes": 211594,
+  "leaves": 158613,
+  "max_depth": 14,
+  "cover_seconds": 29.683,
+  "verification_seconds": 30.203,
+  "controls": {
+    "uniform_1.30": {
+      "point": [
+        "1",
+        "1"
+      ],
+      "K_lower": "205479353/200000000",
+      "rejected": true
+    },
+    "scaled_1.56": {
+      "point": [
+        "7/20",
+        "1"
+      ],
+      "K_lower": "21397737532288/20808673205445",
+      "rejected": true
+    }
+  },
+  "stage": "80Q",
+  "status": "PASS",
+  "stretch_target_met": false,
+  "density_sha256": "c7106adae4110f2ece1adb999648d9f72863e17e2de9232a68ab2006b954ae49",
+  "optimization_seconds": 105.467,
+  "best_socp_round": 13,
+  "crosscheck": {
+    "passed": true,
+    "seed": 80020,
+    "random_points": 500,
+    "quarter_grid_points_screened": 3321,
+    "worst_grid_points_checked": 32,
+    "corners_checked": 4,
+    "screening_angles": 1440,
+    "check_angles": 65536,
+    "min_distance_to_interval_endpoint": 0.0,
+    "worst_grid_point": [
+      "19/80",
+      "23/80"
+    ],
+    "worst_grid_float_K": 0.991877186735687,
+    "worst_grid_K_interval": [
+      "991646793/1000000000",
+      "992107659/1000000000"
+    ],
+    "wall_seconds": 6.791
+  }
+}

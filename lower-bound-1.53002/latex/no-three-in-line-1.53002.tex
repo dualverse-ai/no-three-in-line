@@ -1,0 +1,1156 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amssymb,amsthm,mathtools}
+\usepackage{booktabs,graphicx,needspace,placeins}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalize,nameinlink,noabbrev]{cleveref}
+\hypersetup{pdftitle={A quadratic-wavefront lower bound for the no-three-in-line problem},
+  pdfauthor={DualverseAI},
+  pdfkeywords={no-three-in-line problem, random greedy construction, interval arithmetic}}
+
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prb}{\mathbb P}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\D}{\mathcal D}
+\newcommand{\F}{\mathcal F}
+\newcommand{\Q}{\mathcal Q}
+\newcommand{\LS}{\mathcal L_{\mathrm S}}
+\newcommand{\LM}{\mathcal L_{\mathrm M}}
+\newcommand{\LL}{\mathcal L_{\mathrm L}}
+\newcommand{\osc}{\operatorname{osc}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\supp}{\operatorname{supp}}
+
+\title[A lower bound for the no-three-in-line problem]{A quadratic-wavefront lower bound for the no-three-in-line problem}
+\author{DualverseAI}
+\thanks{This work is part of DualverseAI's autonomous research program on rStation (\url{https://rstation.ai/}). See \hyperref[sec:ai-use]{the section on AI use} for details.}
+\date{December 2026}
+\subjclass[2020]{52C05, 05D40, 60G42}
+\keywords{no-three-in-line problem, random greedy construction, interval arithmetic}
+
+\begin{document}
+\raggedbottom
+
+\begin{abstract}
+Let \(f(n)\) denote the maximum size of a subset of the \(n\times n\) integer grid \(\{0,\ldots,n-1\}^2\) containing no three collinear points. For half a century the best established asymptotic lower bound has been \(f(n)\ge(3/2-o(1))n\), obtained by Hall, Jackson, Sudbery, and Wild using modular hyperbolas. We prove that \(f(n)\ge(1.53002475-o(1))n\). Our construction prescribes a spatially varying density on the unit square and builds the point set sequentially via a random greedy process that visits cells in order of decreasing Euclidean distance of their centres from the corner \((1,1)\). At a fixed density, ordering reduces the density-weighted integral of the earlier-pair blocking hazard to one third of its full-chord counterpart and allows mass to be concentrated near the axes while keeping the late corner sparse. We prove a general lifting theorem transferring any subcritical density constant on the cells of a finite square grid to the integer grid, and we certify the required continuum inequalities for a symmetric \(20\times20\) rational density using exact interval arithmetic.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+A classical question in discrete geometry, known as the \emph{no-three-in-line problem}, asks for the maximum size \(f(n)\) of a subset \(S\subseteq G_n=\{0,\ldots,n-1\}^2\) of the \(n\times n\) integer grid containing no three collinear points. Because each of the \(n\) horizontal rows can hold at most two points of \(S\), one has the immediate upper bound \(f(n)\le 2n\), yet determining the limiting behavior of \(f(n)/n\) as \(n\to\infty\) has proved remarkably difficult.
+
+On the constructive side, Erd\H{o}s observed (as reported by Roth \cite{roth}) that placing points on a modular parabola gives the first linear lower bound \(f(n)\ge(1-o(1))n\), and in 1975 Hall, Jackson, Sudbery, and Wild \cite{hall} improved this to \(f(n)\ge(3/2-o(1))n\) using modular hyperbolas. That bound stood for fifty years as the best established asymptotic lower bound, and very recently Kamenetsky \cite{kamenetsky} established a growing sublinear excess over \(3n/2\) along the infinite sequence of grid sides \(n=4p+1\) with \(p\) prime.
+
+Guy and Kelly \cite{guy-kelly} approached the problem from a probabilistic perspective, proving that \(G_n\) contains \(\frac{3}{\pi^2}n^4\log n+O(n^4)\) unordered collinear triples and using an independence heuristic to conjecture that \(\lim_{n\to\infty}f(n)/n\) exists and lies strictly below \(2\). Their triple count also shows why the elementary alteration argument yields no positive linear lower bound: if one retains each point of \(G_n\) independently with probability \(c/n\) for a fixed constant \(c>0\), then the expected number of retained points is \(cn\) whereas the expected number of collinear triples is \(\frac{3c^3}{\pi^2}n\log n+O(n)\), so the expected point count minus the expected triple count is negative for all sufficiently large \(n\). Our construction instead builds the set dynamically, blocking every line as soon as its second point is chosen rather than allowing collinear triples to accumulate unchecked. In this direction, recent preprints by agolkjaoi \cite{a2026,a2026-schedule} combine compensated Poisson thinning with a parity sieve to obtain a coefficient of \(1.51206\) (and a subsequent \(40\times40\) schedule of continuum mass \(1.517008875\)), relying on a separate analytic lifting theorem.
+
+In this paper we introduce a simpler, self-contained probabilistic construction that requires no parity sieve and establishes the following unconditional lower bound.
+
+\begin{theorem}\label{thm:main}
+For every \(\eps>0\) and all sufficiently large \(n\), there is a set \(S\subseteq G_n\) with no three collinear points and
+\[
+ |S|\ge \left(\frac{6120099}{4000000}-\eps\right)n.
+\]
+In particular, \(\liminf_{n\to\infty} f(n)/n\ge 1.53002475\).
+\end{theorem}
+
+The starting point of our construction is the observation that imposing a deterministic spatial order on a random greedy process substantially reduces the density-weighted integrated blocking hazard. Suppose we partition the unit square \(Q=[0,1]^2\) into small cells, assign each cell a quota proportional to a prescribed density \(\rho:Q\to[0,B]\), and visit the cells sequentially in increasing order of a time function \(t(x,y)\), choosing available points uniformly at random within each cell while deleting all remaining points on any line that acquires a second selection. In the discrete process, an earlier draw can block a point \(p\) only through a pair of previous selections; in the corresponding continuum kernel we count only pairs whose endpoints both satisfy \(t<t(p)\), with our discretization estimates accounting for the active cell and clock ties. Since almost every collinear triple along a fixed line has a unique latest point, Fubini's theorem implies that the density-weighted integral of the resulting earlier-pair blocking hazard is exactly one third of the corresponding unordered full-chord integral at the same density (see \cref{sec:continuum}). Just as importantly, the spatial order breaks symmetry across the square: cells visited early encounter few previously chosen points and can therefore carry very high density, whereas cells visited late are kept sparser so that their cumulative blocking hazard remains strictly below the critical survival threshold \(1\). As shown in \cref{fig:density}(b), our certified profile \(\rho^*\) concentrates mass along an early ridge near the coordinate axes---reaching a peak density of \(6.69569\)---while dropping to \(0.84041\) in the late corner cell at \((1,1)\).
+
+To make this strategy both sharp and analytically tractable, we order cell centres by the quadratic wavefront
+\begin{equation}\label{eq:clock}
+ t(x,y)=-(1-x)^2-(1-y)^2,
+\end{equation}
+which sweeps across \(Q\) in order of decreasing Euclidean distance from the terminal corner \((1,1)\). This choice brings three complementary advantages. Geometrically, both the clock and the certified density \(\rho^*\) are invariant under coordinate transposition, so it suffices to verify the closed lower triangle. Analytically, \(t\) is smooth up to the boundary of \(Q\) and its restriction \(g\) to any unit-speed line satisfies \(g''(s)=-2\) identically; consequently, a thin time slice of width \(a\) meets any line---including a tangent line---in a set of total length at most \(2\sqrt{a}\), yielding clean smoothing and discretization bounds without boundary singularities. Finally, along any line in dominant-coordinate slope coordinates, the second intersection with the level arc through \(p=(x_0,y_0)\) is a simple rational function \(x^*(x_0,y_0,m)\) that is monotone in every variable on negative-slope intervals \(m\in[-1,0]\) (\cref{fig:density}(a)). On any negative-slope bin, two opposite corners of the product of the pivot box and slope bin therefore bound this second root exactly, which together with exact enclosures of the density grid crossings makes rigorous interval arithmetic straightforward.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\textwidth]{fig_wavefront_density}
+\caption{(a) The circular level arc through \(p=(x_0,y_0)\), the two earlier tails of its chord, and the second intersection \((x^*,y^*)\).
+(b) The certified \(20\times20\) density \(\rho^*\), with an early ridge near the axes and a sparse late corner at \((1,1)\).}
+\label{fig:density}
+\end{figure}
+
+\subsection{Overview of the proof}
+
+The proof of \cref{thm:main} decouples into an explicit continuum certificate (\cref{thm:density}) and a general probabilistic lifting theorem (\cref{thm:lift}). The lifting theorem asserts that \emph{any} density \(\rho\) constant on the cells of a finite square grid on \(Q\) satisfying two uniform continuum margins---\(\mu(\ell;\rho)\le 2-\xi\) for all lines in primitive directions and \(K[\rho](p)\le 1-\eta\) for all \(p\in Q\), for some \(\xi,\eta>0\)---can be realized as a no-three-in-line subset of \(G_n\) of cardinality \((\int_Q\rho-o(1))n\). \Cref{thm:main} then follows by exhibiting a symmetric \(20\times20\) rational density \(\rho^*\) of total mass \(6120099/4000000=1.53002475\) and certifying both strict inequalities rigorously by exact interval arithmetic.
+
+To see why these two continuum conditions govern the random greedy process on \(G_n\), we separate lattice lines according to the size of their primitive direction vectors. Represent each primitive direction up to sign by a coprime integer pair \(d=(a,b)\) and define its \emph{height} by \(h(d)=\max(|a|,|b|)\). A line of height \(h\) intersects \(G_n\) in at most \(1+\lfloor(n-1)/h\rfloor\) points, so lines fall into three distinct regimes separated by fixed integer cutoffs \(1\ll H_0\ll H_1\ll n\):
+\begin{itemize}
+ \item \emph{Short lines} (\(h\le H_0\)) can contain \(\Theta(n)\) grid points and accumulate \(\Theta(1)\) reference occupation over the schedule; the capacity margin \(\mu(\ell;\rho)\le 2-\xi\) keeps the reference occupation bounded away from two. Because short-line occupations can remain of order one, we track whether each short line through a live vertex has zero or one selected point and compare these occupation signatures with a deterministic Poisson recursion.
+ \item \emph{Medium lines} (\(H_0<h\le H_1\)) are neither long enough nor numerous enough to affect the leading asymptotics: once \(H_0\) is large relative to \(\|\rho\|_\infty\), the projection bound \(\mu(\ell;\rho)\le\|\rho\|_\infty/h\) makes the hit probability on every medium line small, and since only finitely many medium directions pass through any vertex, their total pointwise deletion rate is \(O(n^{-1})\) per step at fixed parameters, negligible compared to the logarithmic scale of long lines.
+ \item \emph{Long lines} (\(h>H_1\)) each carry at most \(O(n/H_1)\) grid points, so any single long line is rarely hit, yet many long lines pass through a given vertex \(v\), producing a flat one-step hazard of \(O(BM\log n/n)\) whose cumulative upper bound is controlled via M\"obius inversion over primitive directions with leading coefficient at most \(K[\varrho](p_\beta)+\eta/20\). Since \(K[\rho]\le 1-\eta<1\), the resulting cell survival factor satisfies \(q_\beta(k)\ge n^{-1+\eta/3}\), which together with our population tracking estimate ensures \(|U_{\alpha(k)}|=\Omega(n^{1+\eta/3})\gg n\) live candidates at every pre-stop draw---more than enough to fill each cell's \(O(n)\) quota.
+\end{itemize}
+
+To control dependencies cleanly while executing this strategy, we augment each feasible draw with independent \emph{padding coins} that raise every tracked live vertex's combined probability of natural deletion (self-selection and medium- or long-line closure) or a successful padding coin to a uniform cell-level budget \(\widehat h_\beta(k)\). This flattens the non-short-line survival factor across each cell to an explicit deterministic product \(q_\beta(k)\), decoupling the short-line signature evolution from local fluctuations in long-line blocking. We then track all sub-box populations, short- and medium-line counts, and live-pivot long-line incidence statistics up to a first-failure stopping time \(\tau\), closing deterministic drift errors by discrete Gronwall inequalities and bounding random fluctuations via Freedman's martingale inequality and falling-factorial moments.
+
+The rest of the paper is organized as follows. In \cref{sec:continuum} we introduce the continuum functionals, establish the factor-of-three identity and slope-chart representation, and prove \cref{thm:density} modulo the exact interval-arithmetic details in \cref{app:cert}. In \cref{sec:geometry} we state \cref{thm:lift}, smooth the step density away from the boundary, fix the parameter hierarchy and cell quotas, and prove the primitive-direction averaging lemma that recovers \(K[\rho]\). \Cref{sec:process} develops the deterministic Poisson-signature evolution, defines the padded selection process, and sets up the tracking conditions and medium-line bounds. Finally, \cref{sec:concentration} proves the incidence, drift, and martingale concentration estimates and completes the proof of \cref{thm:lift} and hence \cref{thm:main}.
+
+\FloatBarrier
+\section{The continuum certificate}\label{sec:continuum}
+
+We begin by formalizing the two continuum quantities that appear in our lifting theorem and certifying them for an explicit \(20\times20\) step density. Write \(Q=[0,1]^2\), let \(\rho:Q\to[0,B]\) be a bounded Borel density with a fixed pointwise representative, and let \(\ell_\theta(p)\) denote the line of angle \(\theta\in[0,\pi)\) passing through a pivot \(p\in Q\). Under the quadratic wavefront \eqref{eq:clock}, the total mass of \(\rho\) lying on the strictly earlier portion of \(\ell_\theta(p)\) is given in arclength \(s\) by
+\[
+ A(\theta;p)=\int_{\ell_\theta(p)\cap Q}
+     \rho(w)\ind_{\{t(w)<t(p)\}}\dd s(w).
+\]
+As we will show in \cref{sec:geometry}, the accumulated deletion hazard experienced at \(p\) from pairs of earlier points on long lines is governed by the angular average of its square,
+\[
+ K[\rho](p)=\frac{3}{\pi^2}\int_0^\pi A(\theta;p)^2\dd\theta.
+\]
+
+The second continuum quantity measures the continuum quota load on a line in a primitive direction. For a Euclidean line \(\ell\) parallel to a primitive integer vector \(d=(a,b)\), write \(h(\ell)=h(d)=\max(|a|,|b|)\) and define its \emph{primitive load} by
+\[
+ \mu(\ell;\rho)=\frac{1}{\|d\|_2}\int_{\ell\cap Q}\rho\dd s
+ \le \frac{\|\rho\|_\infty}{h(d)},
+\]
+where \(\|\rho\|_\infty\) denotes the pointwise supremum of \(\rho\). The upper bound follows immediately by projecting onto the dominant coordinate of \(d\): projection multiplies arclength by \(h(d)/\|d\|_2\) and maps \(\ell\cap Q\) into an interval of length at most \(1\). Whenever \(\rho\) is a step density on a square partition of \(Q\), we adopt the convention that each cell is closed on its lower and left edges and open on its upper and right edges, with the top and right boundary edges of \(Q\) included in the final row and column of cells.
+
+\begin{theorem}\label{thm:density}
+There is a \(20\times20\) step density \(\rho^*\) on \(Q\), symmetric under transposition (described in \cref{app:cert} and supplied in the accompanying data), taking values in \([0,669569/100000]\) and satisfying
+\[
+ \int_Q\rho^*=\frac{6120099}{4000000},\qquad
+ \max_\ell\mu(\ell;\rho^*)=\frac{3966091}{2000000},\qquad
+ \sup_{p\in Q}K[\rho^*](p)\le\frac{997999933}{1000000000}.
+\]
+The maximum is taken over all Euclidean lines in primitive directions, and the supremum is taken over the closed square \(Q\).
+\end{theorem}
+
+In decimal form, \(\rho^*\) has total mass \(1.53002475\), maximum primitive load \(1.98304550<2\), blocking kernel everywhere at most \(0.997999933<1\), and pointwise ceiling \(6.69569\).
+
+Before proving \cref{thm:density}, it is illuminating to verify the factor-of-three identity noted in the introduction. Fix an angle \(\theta\in[0,\pi)\) and change variables on \(Q\) to orthogonal coordinates \((r,s)\), where \(r\) is the signed perpendicular intercept of the line \(\ell_{\theta,r}\) and \(s\) is arclength along it. On any fixed line, the quadratic function \(t\) takes each value at most twice, so ties in \(t\) have measure zero with respect to the triple product measure \((\rho\dd s)^{\otimes 3}\) along \(\ell_{\theta,r}\). By permutation symmetry among the three coordinates of a triple, the subset in which a designated pivot \(p\) is strictly the latest point carries exactly one third of the total cubic integral. Integrating over \(r\) and \(\theta\) by Fubini's theorem therefore yields
+\[
+ \int_Q \rho(p)K[\rho](p)\dd p
+ =\frac{1}{\pi^2}\int_0^\pi\int_\R
+   \left(\int_{\ell_{\theta,r}\cap Q}\rho\dd s\right)^3\dd r\dd\theta.
+\]
+Replacing the earlier chord \(A(\theta;p)\) by the full chord along \(\ell_\theta(p)\cap Q\) would multiply this integrated blocking load by three, giving coefficient \(3/\pi^2\) on the right-hand side.
+
+\begin{proof}[Proof of \cref{thm:density}]
+The density \(\rho^*\) is specified by a symmetric \(20\times20\) matrix of nonnegative integers divided by \(10^5\), with cell area \(1/400\). Direct summation gives total numerator \(61{,}200{,}990\) and maximum numerator \(669{,}569\), establishing the stated mass \(6120099/4000000\) and pointwise ceiling \(669569/100000\).
+
+To evaluate \(\max_\ell\mu(\ell;\rho^*)\), consider first a nonaxis primitive direction \((a,b)\) in the chart \(a>0\), \(0<|b|\le a\). Projecting onto the \(x\)-axis shows that \(\mu(\ell;\rho^*)\) is \(1/a\) times the \(x\)-integral of \(\rho^*\) along \(\ell\). As the line intercept varies continuously, the upper and lower clipping endpoints of \(\ell\) inside any single grid cell are affine functions of the intercept until \(\ell\) passes through a vertex of the \(20\times20\) grid. Consequently, the weighted sum over all cells is continuous and piecewise affine in the intercept, with breakpoints only at vertex intercepts, so its maximum is attained at a vertex intercept. Transposition symmetry covers the complementary chart \(|a|<|b|\), while the horizontal and vertical axis directions are given directly by row and column sums under our half-open boundary convention. An exact rational sweep over all vertex intercepts for heights \(1\le h\le 6\) (detailed in \cref{app:cert}) produces the maxima recorded in \cref{tab:loads}; for all \(h\ge 7\), the projection inequality \(\mu(\ell;\rho^*)\le\|\rho^*\|_\infty/h\) already gives the tail bound \(669569/700000<1.9830455\).
+
+\begin{table}[htbp]
+\centering
+\caption{Maximum primitive line loads through height six and the projection bound for greater heights.}
+\label{tab:loads}
+\begin{tabular}{@{}rll@{}}
+\toprule
+Height & Exact maximum or tail bound & Decimal (rounded)\\
+\midrule
+1 & \(3966091/2000000\) & \(1.983045500\)\\
+2 & \(1242399/1000000\) & \(1.242399000\)\\
+3 & \(5430253/6000000\) & \(0.905042167\)\\
+4 & \(2714657/4000000\) & \(0.678664250\)\\
+5 & \(10717047/20000000\) & \(0.535852350\)\\
+6 & \(520381/1200000\) & \(0.433650833\)\\
+\(h\ge7\) & \(669569/700000\) (upper bound) & \(0.956527143\)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We now turn to the global kernel bound. Splitting the unoriented directions \(\theta\in[0,\pi)\) into the two dominant-coordinate charts avoids trigonometric functions altogether. In the \(x\)-dominant chart, parametrize the line through \(p=(x_0,y_0)\) as \(y=y_0+m(x-x_0)\) with slope \(m\in[-1,1]\), and write \(A_x(m;p)\) for the earlier integral of \(\rho\) with respect to \(x\); define \(A_y(m;p)\) symmetrically in the \(y\)-dominant chart. Because arclength satisfies \(\dd s=\sqrt{1+m^2}\dd x\) (and symmetrically in \(y\)) while both charts have absolute angular Jacobian \(|\dd\theta/\dd m|=(1+m^2)^{-1}\), the factors \(1+m^2\) cancel identically upon squaring, leaving
+\begin{equation}\label{eq:chart}
+ K[\rho](p)=\frac{3}{\pi^2}\int_{-1}^1
+       \bigl(A_x(m;p)^2+A_y(m;p)^2\bigr)\dd m .
+\end{equation}
+
+The key algebraic feature of the quadratic clock \eqref{eq:clock} is the simplicity of the earlier region in these slope coordinates. Writing \(u=x-x_0\), the condition \(t(x,y)<t(x_0,y_0)\) is equivalent to \((1-x)^2+(1-y)^2>(1-x_0)^2+(1-y_0)^2\), which expands to
+\[
+ (1+m^2)u^2-2\bigl((1-x_0)+m(1-y_0)\bigr)u>0.
+\]
+The two roots in \(x\) are therefore \(x_0\) and
+\[
+ x^*(x_0,y_0,m)=1+\frac{(1-m^2)(1-x_0)+2m(1-y_0)}{1+m^2}.
+\]
+Because the leading coefficient \(1+m^2\) is positive, the earlier region consists precisely of the two open outer tails outside the closed interval between \(x_0\) and \(x^*\), clipped to the chord inside \(Q\) (at a double root \(x^*=x_0\), the two open tails omit only the single pivot point). When \(0\le m\le 1\), every term in the numerator is nonnegative, so \(x^*\ge 1\) throughout \(Q\) and only the left tail \(x<x_0\) can contribute. When \(m=-s\) with \(0\le s\le 1\), the coefficients \((1-s^2)/(1+s^2)\) and \(-2s/(1+s^2)\) are both nonincreasing in \(s\), with the former nonnegative and the latter nonpositive. Consequently, \(x^*\) is nonincreasing in \(x_0\) and \(s\) and nondecreasing in \(y_0\). Over any spatial rectangle \([x_-,x_+]\times[y_-,y_+]\) and negative-slope bin \(s\in[s_-,s_+]\), its exact extrema are therefore attained at two opposite corners:
+\[
+ \min x^* = x^*(x_+,y_-,-s_+),\qquad
+ \max x^* = x^*(x_-,y_+,-s_-).
+\]
+
+This corner monotonicity makes rigorous global enclosure straightforward. For any closed pivot box, we partition the slope range into sub-intervals, enclose the clipped outer tails uniformly on each bin, square the resulting nonnegative upper bounds, weight by the bin widths across both charts, and multiply by an exact rational upper bound for \(3/\pi^2\). Because transposition preserves both \(\rho^*\) and \(t\), covering the closed lower triangle \(\{y\le x\}\) suffices to bound \eqref{eq:chart} everywhere on \(Q\). As detailed in \cref{app:cert}, an adaptive dyadic subdivision certifies \(\sup_{p\in Q}K[\rho^*](p)\le 997999933/10^9\).
+\end{proof}
+
+\begin{remark}[Sampled optimization]\label{rem:sampled}
+In numerical exploration on the \(20\times20\) grid, a second-order cone program enforcing the blocking constraint at a finite sample of pivots reached a candidate density of mass approximately \(1.5359\). The global interval proof above applies to the certified density \(\rho^*\) of mass \(1.53002475\).
+\end{remark}
+
+\needspace{5\baselineskip}
+\section{From densities to grid quotas}\label{sec:geometry}
+
+Having certified the continuum density \(\rho^*\) in \cref{thm:density}, we now turn to the probabilistic lifting theorem that converts any subcritical continuum profile into a no-three-in-line subset of the integer grid \(G_n\).
+
+\begin{theorem}[Lifting]\label{thm:lift}
+Let \(\rho:Q\to[0,B]\) be constant on the cells of a finite square grid, with mass \(c_0=\int_Q\rho\). Suppose that \(\xi,\eta>0\) and
+\[
+ \mu(\ell;\rho)\le 2-\xi \quad\text{for every line in a primitive direction},
+ \qquad K[\rho](p)\le1-\eta \quad(p\in Q).
+\]
+For every \(\eps>0\) and all sufficiently large \(n\), \(G_n\) contains a set of at least \((c_0-\eps)n\) points with no three collinear.
+\end{theorem}
+
+The two continuum hypotheses govern distinct regimes of lattice lines: the primitive line-load bound \(\mu(\ell;\rho)\le 2-\xi\) keeps the deterministic short-line evolution below saturation, while beyond a large height cutoff \(H_0\) the projection inequality \(\mu(\ell;\rho)\le B/h\) automatically forces every medium line to carry small load, and the kernel condition \(K[\rho]\le 1-\eta\) bounds the aggregate deletion hazard coming from long lines. Without loss of generality we may assume \(B\ge1\), reduce the margins if needed so that \(0<\xi,\eta\le1\), and suppose \(c_0>\eps\); integrating the horizontal load bound \(\mu(\ell;\rho)\le 2-\xi\) over \(y\in[0,1]\) also gives \(c_0\le 2\).
+
+Because the piecewise-constant density \(\rho\) has jump discontinuities and may be positive up to the boundary of \(Q\), it is convenient to begin by trimming a thin collar around \(\partial Q\) and mollifying \(\rho\) to obtain a smooth interior-supported profile that retains almost all of the mass, preserves the primitive-load bound, and retains a strict kernel margin at the interior pivots used below.
+
+\begin{lemma}[Smoothing]\label{lem:smooth}
+There are \(\sigma\in(0,1/10)\) and a smooth density \(\varrho:\R^2\to[0,B]\) supported in \([3\sigma/2,1-3\sigma/2]^2\) with
+\[
+ c_0-\eps/4\le \int_Q\varrho\le c_0,\qquad
+ \mu(\ell;\varrho)\le2-\xi,\qquad
+ K[\varrho](p)\le 1-\eta/2\quad(p\in[\sigma/2,1-\sigma/2]^2).
+\]
+\end{lemma}
+
+\begin{proof}
+Let \(\rho_0\) denote the restriction of \(\rho\) to \([2\sigma,1-2\sigma]^2\), extended by zero outside that square. Truncating the boundary collar removes mass at most \(B[1-(1-4\sigma)^2]\le 8B\sigma\). We then define \(\varrho=\rho_0*\psi\), where \(\psi\) is a smooth nonnegative probability density supported in the disk of radius \(\sigma/2\). Convolution preserves the total mass of \(\rho_0\), places the support of \(\varrho\) inside \([3\sigma/2,1-3\sigma/2]^2\), and expresses the primitive load \(\mu(\ell;\varrho)\) on any line \(\ell\) as an average of \(\mu(\ell';\rho_0)\) over parallel translates \(\ell'\), each of which is at most \(2-\xi\).
+
+To control the effect of mollification on the earlier-pair kernel, observe that along any unit-speed line the quadratic clock \(t\) takes the form \(g(s)=g_{\max}-(s-s_0)^2\). Whenever the preimage of a closed interval \([c-a,c+a]\) under \(g\) is nonempty, the squared distance \((s-s_0)^2\) ranges over a subinterval \([b,b']\subseteq[0,\infty)\) of length at most \(2a\), so the preimage consists of at most two intervals of combined length \(2(\sqrt{b'}-\sqrt b)\le 2\sqrt{2a}\). In particular, any time interval of width \(a\) meets any line in a set of total length at most \(2\sqrt{a}\).
+
+Now fix \(p\in[\sigma/2,1-\sigma/2]^2\) and \(u\in\supp\psi\). Because \(|u|\le\sigma/2\), the shifted pivot \(p-u\) lies in \(Q\), and for every \(w\) with \(\rho_0(w)>0\) both \(w\) and \(w+u\) lie in \(Q\). Since \(\|\nabla t\|_2\le 2\sqrt2\) on \(Q\), translating from \(p\) to \(p-u\) and from \(w+u\) to \(w\) changes \(t\) by at most \(\sqrt2\sigma\) each; consequently, the condition \(t(w+u)<t(p)\) implies that either \(t(w)<t(p-u)\) or \(|t(w)-t(p-u)|\le 2\sqrt2\sigma\).
+
+By the strip estimate above, the exceptional time slab of width \(4\sqrt2\sigma\) intersects any line through \(p-u\) in length at most \(2\sqrt{4\sqrt2\sigma}<5\sqrt\sigma\). At every angle \(\theta\in[0,\pi)\), the earlier chord integral of \(\varrho\) at \(p\) is therefore bounded above by the \(\psi\)-average of the earlier chord integrals of \(\rho_0\) at \(p-u\) plus an error of at most \(5B\sqrt\sigma\). Since the \(\psi\)-average itself is at most \(\sqrt2 B\), squaring and integrating over \(\theta\in[0,\pi)\) adds at most
+\[
+ \frac{3}{\pi}\bigl(10\sqrt{2}B^2\sqrt{\sigma}+25B^2\sigma\bigr)
+ \le40B^2\sqrt{\sigma}
+\]
+provided \(\sigma\le 1/20\). Applying Jensen's inequality to the square of the \(\psi\)-average then yields
+\[
+ K[\varrho](p)\le \int_{\R^2}\psi(u)K[\rho_0](p-u)\dd u+40B^2\sqrt{\sigma}
+ \le 1-\eta+40B^2\sqrt{\sigma},
+\]
+where the final inequality uses \(\rho_0\le\rho\) on \(Q\) together with \(p-u\in Q\) on \(\supp\psi\). Choosing
+\[
+ \sigma=\min\left(\frac{\eps}{32B},\left(\frac{\eta}{80B^2}\right)^2,\frac1{20}\right)
+\]
+therefore ensures all three claimed bounds.
+\end{proof}
+
+\needspace{5\baselineskip}
+\subsection{Parameters and cells}\label{subsec:params}
+
+We next discretize the smoothed density \(\varrho\) into a deterministic schedule of cell quotas on \(G_n\) and establish the parameter hierarchy that separates short, medium, and long lattice lines. Throughout the remainder of the paper, all asymptotic notation applies in the limit \(n\to\infty\) with every preceding parameter held fixed: we write \(X=O(Y)\) or \(X\ll Y\) to mean \(|X|\le CY\), and \(o(1)\) for a quantity tending to zero, stating explicitly whenever an implied constant feeds into the choice of a subsequent parameter. After \cref{lem:smooth} fixes \(\sigma\) and the Lipschitz constant \(L_\rho=\|\nabla\varrho\|_\infty\), we choose the remaining parameters sequentially from left to right in the hierarchy
+\begin{equation}\label{eq:hierarchy}
+ 1\gg \sigma\gg\delta\gg H_0^{-1}\gg M^{-1}\gg\eps_0
+       \gg K_0^{-1}\gg H_1^{-1}\gg n^{-1}.
+\end{equation}
+Specifically, we first choose a slack parameter
+\[
+ \delta<\min(\eta/100,\xi/100,\eps/20,1/100),
+\]
+followed by an integer short-line cutoff \(H_0\ge\max(10,160B/\xi)\). Next we fix a coarse grid resolution \(M\in\Z_{\ge1}\) large enough to control the smoothed geometry and the short-line reference evolution, then an initial tracking tolerance \(\eps_0>0\), then a finer sub-box factor \(K_0\in\Z_{\ge1}\) for the Euler discretization estimates, and finally an integer medium-line cutoff \(H_1>H_0\). Taking \(n\) sufficiently large at the end absorbs all lattice rounding errors and fixed-parameter remainders.
+
+By a \emph{lattice line} we mean a Euclidean line through at least one integer point in a primitive direction. For distinct points \(v,w\in G_n\), write \(h(vw)\) for the height of their joining line: if \(w-v=(a,b)\) and \(g=\gcd(|a|,|b|)\), then the reduced direction is \((a/g,b/g)\) and \(h(vw)=\max(|a|,|b|)/g\). Throughout the construction we work with the family of lattice lines meeting \(G_n\) and having height at most \(n\); since every line containing two points of \(G_n\) has height at most \(n-1\), allowing height up to \(n\) merely adjoins harmless singleton lines. We partition this family into \emph{short}, \emph{medium}, and \emph{long} lines according to whether \(h\le H_0\), \(H_0<h\le H_1\), or \(h>H_1\), denoting the three classes by \(\LS,\LM,\LL\). Let \(\D_{\mathrm S}\) be the set of short primitive directions up to sign, and write \(D_0=|\D_{\mathrm S}|\).
+
+Assume for the time being that \(MK_0\mid n\); we will remove this divisibility assumption at the very end of \cref{sec:concentration}. Partition \(Q\) into \(M^2\) congruent squares \(Q_\alpha\) of side \(1/M\) with centres \(p_\alpha\), ordered by increasing clock value \(t(p_\alpha)\) with ties broken deterministically, and subdivide each \(Q_\alpha\) into \(K_0^2\) equal subsquares. In both partitions we take coordinate intervals closed on the left and open on the right, adjoining the endpoint \(1\) to the final interval. Letting \(B_\alpha\) and \(B_{\alpha i}\) denote the sets of grid points \(v\in G_n\) whose rescalings \(v/n\) fall in the corresponding square or subsquare, we have exact cardinalities
+\[
+ |B_\alpha|=n^2/M^2,\qquad |B_{\alpha i}|=n^2/(M^2K_0^2).
+\]
+For any grid box \(C\) of either level we write \(L_C(\ell)=|C\cap\ell|\), abbreviating \(L_\alpha=L_{B_\alpha}\).
+
+Set \(\varrho_\alpha=M^2\int_{Q_\alpha}\varrho\) for the mean smoothed density on \(Q_\alpha\), and define the cell quotas and cumulative step counts by
+\[
+ m_\alpha=\left\lfloor (1-\delta/2)\frac{\varrho_\alpha n}{M^2}\right\rfloor,
+ \qquad T_\beta=\sum_{\gamma\le\beta}m_\gamma,\qquad N=\sum_\alpha m_\alpha.
+\]
+Clearly \(m_\alpha/|B_\alpha|\le\varrho_\alpha/n\le B/n\). Only cells with \(m_\alpha>0\) participate in selection or tracking, and by the support bound of \cref{lem:smooth} every such cell lies inside \([\sigma,1-\sigma]^2\) once \(M\) is sufficiently large. For each step \(0\le k<N\), let \(\alpha(k)\) denote the unique cell active at step \(k\), characterized by \(T_{\alpha(k)}-m_{\alpha(k)}\le k<T_{\alpha(k)}\); thus a positive-quota cell \(\beta\) is tracked through state \(T_\beta\) and remains current or future at step \(k\) precisely when \(k<T_\beta\). As a baseline benchmark for line occupancy, define the cumulative flat load under uniform draws from whole cells by
+\begin{equation}\label{eq:flat}
+ R_\ell(k)=\sum_{j<k}\frac{L_{\alpha(j)}(\ell)}{|B_{\alpha(j)}|}.
+\end{equation}
+
+To compare discrete chord counts with continuum lengths, let \(\Lambda_\alpha\) denote the dominant-coordinate projection length of the rescaled chord \(n^{-1}\ell\cap Q_\alpha\). Along a lattice line of height \(h\), successive integer points are spaced by \(h\) in the dominant coordinate, so counting points in a half-open or closed interval gives
+\begin{equation}\label{eq:round}
+ L_\alpha(\ell)=\frac{n}{h}\Lambda_\alpha+O(1),
+\end{equation}
+where the implicit rounding error is at most \(2\) in all cases, including boundary and singleton intersections. More generally, inside any grid box \(C\) of integer side \(L\), a nonempty chord contains at most \(1+\lfloor(L-1)/h\rfloor=\lceil L/h\rceil\) points, which yields \(L_C(\ell)\le L/h+1\) and in particular \(L_\alpha(\ell)\le n/M\).
+
+Summing \eqref{eq:round} against the cell weights \(m_\gamma/|B_\gamma|\le\varrho_\gamma/n\) immediately gives the uniform projection bound \(R_\ell(N)\le B/h+O_M(n^{-1})\). On short lines we obtain a sharper bound by comparing \(\sum_\gamma\varrho_\gamma L_\gamma(\ell)/n\) with the primitive load of the step density of cell averages \(\varrho_\gamma\): because this step density differs pointwise from \(\varrho\) by \(O(L_\rho/M)\) and the projected span of any line in \(Q\) is at most \(1\), we deduce that
+\[
+ R_\ell(N)\le 2-\xi+O(L_\rho/M)+O_M(n^{-1})
+\]
+uniformly over all \(\ell\in\LS\).
+
+\needspace{5\baselineskip}
+\subsection{Primitive directions and cumulative hazard}
+
+We next relate discrete sums over long lattice lines through a pivot \(v\in G_n\) to the continuum blocking kernel \(K[\varrho]\). In the two slope charts of \eqref{eq:chart}, let \(\Lambda_\alpha^x(m;p)\) and \(\Lambda_\alpha^y(m;p)\) denote the dominant-coordinate chord lengths of the line through \(p\) of slope \(m\) inside \(Q_\alpha\), and define the integrated pair kernel
+\[
+ I(p;\alpha,\gamma)=\int_{-1}^1
+ (\Lambda_\alpha^x\Lambda_\gamma^x+\Lambda_\alpha^y\Lambda_\gamma^y)(m;p)\dd m.
+\]
+The following averaging lemma evaluates the discrete sum over long primitive directions by M\"obius inversion.
+
+\begin{lemma}[Averaging over primitive directions]\label{lem:lattice}
+Uniformly in \(v\in G_n\) and \(\alpha,\gamma\), with \(p=v/n\),
+\[
+ \frac{1}{n^2}\sum_{\substack{\ell\in\LL\\v\in\ell}}L_\alpha(\ell)L_\gamma(\ell)
+ =\frac{6}{\pi^2}I(p;\alpha,\gamma)\log n
+   +O\bigl(1+M^{-2}(1+\log H_1)\bigr),
+\]
+with an absolute implied constant.
+\end{lemma}
+
+\begin{proof}
+We partition the long primitive directions into the \(x\)-dominant chart, parametrized by coprime pairs \(d=(a,b)\) with \(H_1<a\le n\) and \(|b|\le a\), and the complementary \(y\)-dominant chart; the axis and diagonal directions have height \(1\) and therefore do not enter \(\LL\). In the \(x\)-chart, \eqref{eq:round} implies that \(n^{-2}L_\alpha(\ell)L_\gamma(\ell)\) differs from \(a^{-2}\Lambda_\alpha^x(b/a;p)\Lambda_\gamma^x(b/a;p)\) by \(O(1/(Man)+1/n^2)\). Summing this discrepancy over at most \(2a+1\) slopes at height \(a\) and then over \(a\le n\) contributes \(O(1)\).
+
+For a fixed abscissa \(x\), the set of slopes \(m\in[-1,1]\) for which the line through \(p\) meets \(Q_\alpha\) at \(x\) is an interval; integrating its indicator over the \(x\)-span of \(Q_\alpha\) shows that \(m\mapsto\Lambda_\alpha^x(m;p)\) has total variation at most \(2/M\) and supremum at most \(1/M\). Hence the product \(f(m)=\Lambda_\alpha^x(m;p)\Lambda_\gamma^x(m;p)\) has total variation at most \(4/M^2\).
+
+Approximating \(\int_{-1}^1 f\) by a Riemann sum on the uniform mesh \(b/q\) (\(|b|\le q\)) incurs an error bounded by the total variation plus an endpoint term, giving \(\sum_{|b|\le q} f(b/q)=q\int_{-1}^1 f+O(M^{-2})\). Filtering to coprime numerators via M\"obius inversion therefore yields
+\[
+ \sum_{\substack{|b|\le a\\\gcd(a,b)=1}} f(b/a)
+ =\varphi(a)\int_{-1}^1 f+O(d(a)M^{-2}),
+\]
+where \(d(a)\) is the number of positive divisors of \(a\). When we divide by \(a^2\) and sum over \(H_1<a\le n\), the error series converges since \(\sum_{a\ge 1}d(a)/a^2=\zeta(2)^2\). For the main term, writing \(\mu_{\rm Mob}\) for the M\"obius function,
+\[
+ \sum_{a\le n}\frac{\varphi(a)}{a^2}
+ =\sum_{d\le n}\frac{\mu_{\rm Mob}(d)}{d^2}
+      \sum_{j\le n/d}\frac1j
+ =\frac{6}{\pi^2}\log n+O(1),
+\]
+where the \(O(1)\) remainder follows from the convergence of \(\sum_{d\ge 1}(1+\log d)/d^2\). Subtracting the contribution of heights \(a\le H_1\) changes the sum by \(O(M^{-2}(1+\log H_1))\) once multiplied by \(\int_{-1}^1 f=O(M^{-2})\). Adding the symmetric \(y\)-chart estimate yields \(I(p;\alpha,\gamma)\) and completes the proof.
+\end{proof}
+
+To turn this averaging formula into a uniform cell-level budget for the long-line blocking hazard, define for every positive-quota cell \(\beta\) and every step \(k<T_\beta\) the worst-case flat long-line hazard over pivots in \(B_\beta\):
+\begin{equation}\label{eq:rmax}
+ r_\beta(k)=\max_{v\in B_\beta}\frac{1}{|B_{\alpha(k)}|}
+                 \sum_{\substack{\ell\in\LL\\v\in\ell}}L_{\alpha(k)}(\ell)R_\ell(k).
+\end{equation}
+The next lemma gives a uniform upper bound for the cumulative sum of \(r_\beta(k)\) up to \(T_\beta\) with leading logarithmic coefficient \(K[\varrho](p_\beta)+\eta/20\).
+
+\begin{lemma}[Cumulative long-line hazard]\label{lem:hazard}
+For \(M\) sufficiently large in \eqref{eq:hierarchy}, uniformly over positive-quota \(\beta\),
+\[
+ \sum_{k<T_\beta}r_\beta(k)
+ \le (K[\varrho](p_\beta)+\eta/20)\log n+O_{M,H_1,B}(1).
+\]
+Moreover \(r_\beta(k)=O(BM\log n/n)\) as \(n\to\infty\) at fixed parameters.
+\end{lemma}
+
+\begin{proof}
+At any step \(k\) occurring inside cell \(\alpha=\alpha(k)\), we may majorize the earlier flat load by including the full quota of \(\alpha\) itself, giving \(R_\ell(k)\le\sum_{\gamma\le\alpha}\varrho_\gamma L_\gamma(\ell)/n\). Applying \cref{lem:lattice} to each pair \((\alpha,\gamma)\), multiplying by \(m_\alpha n/|B_\alpha|\le\varrho_\alpha\), and summing over all cells \(\alpha\le\beta\) yields the upper bound
+\begin{equation}\label{eq:cellsup}
+ \frac{6}{\pi^2}\log n\sum_{\alpha\le\beta}\varrho_\alpha\sup_{p\in Q_\beta}F_\alpha(p)
+   +O_{M,H_1,B}(1),
+ \qquad F_\alpha(p)=\sum_{\gamma\le\alpha}\varrho_\gamma I(p;\alpha,\gamma),
+\end{equation}
+where the supremum over \(p\in Q_\beta\) remains inside the sum over \(\alpha\).
+
+The same calculation without summing over the \(m_\alpha\) steps of \(\alpha\) gives the one-step rate bound: in each slope chart, \(\Lambda_\alpha\le 1/M\) and \(\sum_\gamma\varrho_\gamma\Lambda_\gamma\le B\), so the coefficient of \(\log n\) before multiplying by \(n/|B_\alpha|\) is \(O(B/M)\). Multiplying by \(n/|B_\alpha|=M^2/n\) yields \(r_\beta(k)=O(BM\log n/n)\), with the fixed-parameter \(O_{M,H_1,B}(n^{-1})\) remainder absorbed for large \(n\).
+
+To replace \(\sup_{p\in Q_\beta}F_\alpha(p)\) by \(F_\alpha(p_\beta)\) in \eqref{eq:cellsup}, introduce the partial step density \(\varrho_{\le\alpha}=\sum_{\gamma\le\alpha}\varrho_\gamma\ind_{Q_\gamma}\) and, for \(p\ne z\), let \(A_\alpha(p,z)\) denote the integral of \(\varrho_{\le\alpha}\) along the full line through \(p\) and \(z\) with respect to dominant-coordinate length (which has element \(\|e\|_\infty\dd s\) for a unit direction \(e\), and hence satisfies \(A_\alpha(p,z)\le B\)). In the \(x\)-dominant chart, the coordinate change \((x,m)\mapsto z=(x,p_y+m(x-p_x))\) has absolute Jacobian \(|x-p_x|=\|z-p\|_\infty\), and the transposed chart behaves symmetrically; since the diagonal seam has measure zero, we obtain
+\begin{equation}\label{eq:change}
+ F_\alpha(p)=\int_{Q_\alpha}\frac{A_\alpha(p,z)}{\|z-p\|_\infty}\dd z,
+\end{equation}
+where the \(1/\|z-p\|_\infty\) singularity is integrable in the plane because the square of radius \(r\) has area \(4r^2\).
+
+Now separate cells \(\alpha\le\beta\) according to their \(\ell_\infty\)-distance from \(\beta\), using the threshold \(R_M=\lceil\sqrt M\rceil\). The at most nine cells within one mesh unit of \(p_\beta\) each satisfy \(F_\alpha(p)\le 4B/M\) directly from the two chord charts, contributing \(O(B^2/M)\) in total. For each shell of index \(2\le j\le R_M\), there are at most \(8j\) cells, and every \(z\in Q_\alpha\) on that shell satisfies \(\|z-p\|_\infty\ge(j-1)/M\ge j/(2M)\) for all \(p\in Q_\beta\); hence \(F_\alpha(p)\le 2B/(jM)\), and summing through \(j=R_M\) contributes \(O(B^2 R_M/M)\).
+
+For cells beyond shell \(R_M\), replacing \(p\in Q_\beta\) by the centre \(p_\beta\) perturbs the reciprocal distance \(1/\|z-p\|_\infty\) in \eqref{eq:change} by a multiplicative factor \(1+O(R_M^{-1})\), and the unit directions of the lines joining \(z\) to \(p\) and to \(p_\beta\) differ by \(O(R_M^{-1})\). On either line, replacing the step truncation \(\varrho_{\le\alpha}\) by the smooth time-restricted density \(\varrho\ind_{\{t<t(p_\alpha)\}}\) changes the integral by at most
+\[
+ V_M=C_0(L_\rho/M+B/\sqrt M)
+\]
+for an absolute constant \(C_0\): indeed, \(\varrho_\gamma\) approximates \(\varrho\) uniformly to within \(O(L_\rho/M)\), while discrepancies in the time indicator (including ties) occur only inside a time slab of width \(O(M^{-1})\) since \(|t-t(p_\gamma)|\le 2/M\) on \(Q_\gamma\), and the strip bound of \cref{lem:smooth} contributes \(O(B/\sqrt M)\). Next, parametrizing both lines from \(z\) by arclength \(s\) with \(|s|\le\sqrt 2\), points at equal \(s\) lie within distance \(O(R_M^{-1})\) and both remain inside \(Q\) whenever either density is positive (by the support collar of \cref{lem:smooth} for large \(M\)). A second application of the strip bound, now at width \(O(R_M^{-1})\), shows that the two smooth time-restricted integrals (including the variation of \(\|e\|_\infty\) across chart seams) differ by \(O((L_\rho+B)/R_M+B/\sqrt{R_M})\).
+
+Substituting these bounds into \eqref{eq:change} shows that the far-cell sum differs from \((1+O(R_M^{-1}))\) times \(\sum_{\alpha\le\beta}\varrho_\alpha F_\alpha(p_\beta)\) by an additive error of \(O\bigl(B(V_M+(L_\rho+B)/R_M+B/\sqrt{R_M})\bigr)\), since the weighted integral \(\sum_{\alpha\le\beta}\varrho_\alpha\int_{Q_\alpha}\|z-p_\beta\|_\infty^{-1}\dd z\) equals the sum of the two angular-chart integrals of \(\sum_{\alpha\le\beta}\varrho_\alpha\Lambda_\alpha\) and is therefore at most \(4B\).
+
+Finally, to evaluate the centre sum \(\sum_{\alpha\le\beta}\varrho_\alpha F_\alpha(p_\beta)\), put \(c_\alpha=\varrho_\alpha\Lambda_\alpha(m;p_\beta)\) in either slope chart and symmetrize the double sum:
+\[
+ \sum_{\gamma\le\alpha\le\beta}c_\alpha c_\gamma
+ =\frac12\left(\sum_{\alpha\le\beta}c_\alpha\right)^2
+     +\frac12\sum_{\alpha\le\beta}c_\alpha^2.
+\]
+Since \(\sum_\alpha\Lambda_\alpha\le 1\) and \(\Lambda_\alpha^2\le\Lambda_\alpha/M\) in each chart, integrating the half-diagonal term over both charts contributes at most \(2B^2/M\). Meanwhile, \(\sum_{\alpha\le\beta}c_\alpha\) agrees with the earlier chord integral of \(\varrho\) at \(p_\beta\) to within \(V_M\), with both quantities bounded by \(B\). The factor \(1/2\) from symmetrization multiplies \(6/\pi^2\) to produce the normalization \(3/\pi^2\) in \eqref{eq:chart}, showing that \((6/\pi^2)\sum_{\alpha\le\beta}\varrho_\alpha F_\alpha(p_\beta)=K[\varrho](p_\beta)+O(BV_M+B^2/M)\). Since \(R_M=\lceil\sqrt M\rceil\), every error term vanishes as \(M\to\infty\) at fixed \(\varrho,\sigma,B\), so taking \(M\) sufficiently large makes the combined error at most \(\eta/20\).
+\end{proof}
+
+\needspace{5\baselineskip}
+\section{The selection process and short lines}\label{sec:process}
+
+With the cell schedule and long-line hazard benchmark in place, we now build the random greedy process on \(G_n\) alongside the deterministic trajectory it will follow. Because short lattice lines can accumulate \(\Theta(1)\) selected points over the schedule, we first introduce a deterministic Poisson-signature evolution to model short-line occupancy (\cref{subsec:ode}). We then define the random greedy process augmented by independent padding coins that flatten non-short-line survival across each cell (\cref{subsec:selection}), and finally we formulate the primary population tracking estimates and prove the medium-line hit bounds (\cref{subsec:tracking}).
+
+\needspace{5\baselineskip}
+\subsection{The deterministic evolution}\label{subsec:ode}
+
+To track short-line occupancy, we introduce a deterministic reference evolution on each short line \(\ell\in\LS\) based on a Poisson variable of mean \(s_\ell(k)\) truncated at \(2\), reflecting the rule that a second selection closes the line. For a Poisson variable of mean \(s\ge 0\), write \(p_0(s)\) and \(p_1(s)\) for the probabilities of zero and one arrival, \(p_{\le 1}(s)\) for the probability of at most one arrival, and \(F(s)\) for the expected arrival count capped at two:
+\[
+ p_0(s)=e^{-s},\quad p_1(s)=se^{-s},\quad
+ p_{\le 1}(s)=(1+s)e^{-s},\quad F(s)=2-(2+s)e^{-s}.
+\]
+Notice that \(F'(s)=p_{\le 1}(s)\) and \(2p_{\le 1}(s)-(2-F(s))=se^{-s}\ge 0\), a pair of identities we will use repeatedly to relate occupation expectations to survival probabilities.
+
+We initialize \(s_\ell(0)=0\) for every short lattice line \(\ell\in\LS\). Writing \(\ell_d(w)\) for the line through \(w\in G_n\) in short direction \(d\in\D_{\mathrm S}\), we assign each occupation signature \(a\in\{0,1\}^{\D_{\mathrm S}}\) the product reference weight \(p_a(w;k)=\prod_{d\in\D_{\mathrm S}} p_{a_d}(s_{\ell_d(w)}(k))\), which at \(k=0\) puts all its mass on the all-zero signature. For a distinguished direction \(d\), the reduced signature omits coordinate \(d\) and carries the reduced product weight \(p_a^{(-d)}(w;k)\). Summing over all signatures defines the total short-line reference availability at \(w\) and its average over each coarse cell \(B_\beta\):
+\[
+ W(w;k)=\sum_a p_a(w;k)=\prod_{d\in\D_{\mathrm S}}p_{\le 1}(s_{\ell_d(w)}(k)),
+ \qquad Z_\beta(k)=\frac{1}{|B_\beta|}\sum_{w\in B_\beta}W(w;k).
+\]
+For each step \(0\le k<N\), with active cell \(\alpha=\alpha(k)\) and cell average \(Z_k=Z_\alpha(k)\), we advance the mean parameters \(s_\ell\) by the discrete recursion
+\begin{equation}\label{eq:recursion}
+ \lambda_\ell(k)=s_\ell(k+1)-s_\ell(k)
+ =\frac{\sum_{w\in B_\alpha\cap\ell} W(w;k)/p_{\le 1}(s_\ell(k))}
+        {|B_\alpha|Z_k}.
+\end{equation}
+Here dividing \(W(w;k)\) by \(p_{\le 1}(s_\ell(k))\) sums over the reduced signatures omitting the direction of \(\ell\), matching the fact that a hit on \(\ell\) occurs while \(\ell\) itself holds occupation zero or one. Since every denominator remains strictly positive whenever all \(s_\ell(k)\) are finite, \eqref{eq:recursion} uniquely determines finite trajectories through step \(N\).
+
+The next lemma shows that the capacity margin \(\mu(\ell;\varrho)\le 2-\xi\) keeps every short line safely below saturation throughout the schedule, keeps the reference availability \(W(w;k)\) nearly constant across each cell, and ensures that parallel short lines intersecting a common sub-box receive nearly identical rates.
+
+\begin{lemma}[Bounds and translation estimates]\label{lem:ode}
+For \(M\) sufficiently large and then \(n\) sufficiently large, uniformly for all states \(0\le k\le N\),
+\begin{equation}\label{eq:strong}
+ F(s_\ell)\le 2-\xi+\frac{\xi}{50D_0},\qquad
+ (1-\delta/8)Z_\beta\le W(w)\le(1+\delta/8)Z_\beta
+ \quad(w\in B_\beta).
+\end{equation}
+For \(0\le k<N\) and lines of the same short direction meeting a common sub-box in lattice points,
+\begin{equation}\label{eq:ratelip}
+ |\lambda_\ell(k)-\lambda_{\ell'}(k)|
+ \le C_\lambda\,\frac{M}{nK_0}+O_{M,B,H_0,\xi}(n^{-2}),
+ \qquad C_\lambda=O_{B,H_0,\xi}(1).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+We first establish a uniform translation bound for the flat cumulative loads \(R_\ell(k)\): whenever two parallel short lines differ by a shift of at most \(2\sqrt 2/M\) in continuum coordinates, their loads satisfy \(|R_\ell(k)-R_{\ell'}(k)|=O(V_M)+O_M(n^{-1})\), with \(V_M\) as in the proof of \cref{lem:hazard}. Indeed, by \eqref{eq:round}, \(R_\ell(k)\) agrees up to \(O_M(n^{-1})\) with the primitive load of the step density assigning each cell \(\gamma\) weight \(M^2/n\) times the number of draws completed in \(\gamma\) by time \(k\), which on every completed cell equals \((1-\delta/2)\varrho_\gamma+O_M(n^{-1})\). On the common completed region of the two shifted lines, Lipschitz continuity of \(\varrho\) contributes \(O(L_\rho/M)\) plus the \(O_M(n^{-1})\) rounding error. Wherever the processed regions differ, or where either line meets the active cell, the clock value \(t\) lies within \(O(M^{-1})\) of the active cell's centre time (combining the shift \(2\sqrt 2/M\) with the variation \(2/M\) of \(t\) across a cell), so the strip bound of \cref{lem:smooth} limits that part to \(O(B/\sqrt M)\). Extending \(\varrho\) by zero outside \(Q\) adds no boundary term because \(\varrho\) is compactly supported in the interior of \(Q\), and at the terminal time \(k=N\) all quotas are complete so only the density comparison and lattice rounding enter.
+
+Next, partition the time range \([-2,0]\) into disjoint consecutive subintervals of length at most \(a=(\xi/(256BD_0))^2\) with consistent endpoint assignment. On any single subinterval (or partial subinterval), the contributing cells all lie inside the subinterval enlarged by \(2/M\) on each side, and each cell's quota weight satisfies \(m_\alpha/|B_\alpha|\le\varrho_\alpha/n\). Applying \eqref{eq:round} together with the strip bound of \cref{lem:smooth} bounds the total increment of \(R_\ell\) over the subinterval uniformly in \(\ell\) by
+\[
+ 2B\sqrt{a+4/M}+O_M(n^{-1})\le \frac{\xi}{64D_0},
+\]
+since \(2B\sqrt a=\xi/(128D_0)\) and \(M\) and then \(n\) are taken sufficiently large.
+
+To compare \(F(s_\ell(k))\) with \(R_\ell(k)\), put \(\Delta(k)=\max_{\ell\in\LS} |F(s_\ell(k))-R_\ell(k)|\). As long as \(\Delta(k)\le\xi/(16D_0)\), the uniform short-line bound on \(R_\ell\) gives \(F(s_\ell)\le 2-\xi/2\), which in turn implies \(p_{\le 1}(s_\ell)\ge (2-F(s_\ell))/2\ge\xi/4\) and
+\[
+ \left|\frac{\dd\log p_{\le 1}}{\dd F}\right|
+ =\frac{s}{(1+s)p_{\le 1}(s)}\le\frac4\xi.
+\]
+Combining this derivative bound across all \(D_0\) short directions with the translation estimate for \(R_\ell\) shows that within any single cell the oscillation of \(\log W\) satisfies
+\[
+ \osc_{B_\beta}(\log W)\le
+ \frac{4D_0}{\xi}\bigl(O(V_M)+O_M(n^{-1})+2\Delta(k)\bigr).
+\]
+Because the \(2\Delta(k)\) contribution is at most \(1/2<\log 2\), the oscillation stays strictly below \(\log 2\) for large \(M,n\), forcing \(W/Z_k\le 2\) and hence \(\lambda_\ell(k)=O_\xi(M/n)\). Since \(F'(s)=p_{\le 1}(s)\), a second-order Taylor expansion of \(F\) along \eqref{eq:recursion} yields
+\begin{equation}\label{eq:Fstep}
+ F(s_\ell(k+1))-F(s_\ell(k))
+ =\sum_{w\in B_{\alpha(k)}\cap\ell}\frac{W(w;k)}{|B_{\alpha(k)}|Z_k}
+    +O_\xi(M^2/n^2).
+\end{equation}
+
+For the \(j\)-th time subinterval, let \(\Delta_j\) denote the maximum of \(\Delta(k)\) over all states \(k\) in subinterval \(j\), up through its final state or the first state at which \(\Delta\) crosses \(\xi/(16D_0)\), whichever comes first. Summing \eqref{eq:Fstep} to each included state using only pre-crossing steps, and applying the bound \(|W/Z_k-1|\le 2\osc_{B_{\alpha(k)}}(\log W)\) together with the subinterval increment bound \(\xi/(64D_0)\), gives
+\[
+ \Delta_j\le\Delta_{j-1}+\tfrac14\Delta_j+O_{B,H_0,\xi}(V_M)+O_M(n^{-1}).
+\]
+Since there are \(O_{B,H_0,\xi}(1)\) subintervals and \(\Delta(0)=0\), moving \(\frac14\Delta_j\) to the left and iterating across the subintervals yields \(\max_k\Delta(k)=O_{B,H_0,\xi}(V_M)+O_M(n^{-1})\), including any potential crossing state. Choosing \(M\) sufficiently large and then \(n\) sufficiently large makes \(\max_k\Delta(k)<\xi/(16D_0)\), ruling out a crossing altogether. Combining this with the bound on \(R_\ell(N)\) proves the first inequality in \eqref{eq:strong}, and feeding \(\max_k\Delta(k)\) back into the oscillation bound makes \(\osc_{B_\beta}(\log W)\le\delta/16\), which yields the second inequality because \(e^{\pm\delta/16}\in[1-\delta/8,1+\delta/8]\).
+
+To establish the finer translation estimate \eqref{eq:ratelip}, consider all pairs of parallel short lines \(\ell,\ell+u\) in the reference domain with integer shift \(u\in\Z^2\) satisfying \(\|u\|_2\le 4n/(MK_0)\), requiring in addition that horizontal pairs lie in a common cell row and vertical pairs lie in a common cell column. Let \(\omega(k)\) be the supremum of \(|F(s_\ell(k))-F(s_{\ell+u}(k))|\) over all such pairs. In \eqref{eq:Fstep}, we pair each lattice point \(w\in B_{\alpha(k)}\cap\ell\) with \(w+u\) whenever both fall inside \(B_{\alpha(k)}\). Every transverse short line through \(w\) shifts by the same vector \(u\), preserving the row/column restriction on axis directions, so the log-derivative bound and \(W/Z_k\le 2\) show that the paired weight difference divided by \(Z_k\) is at most \(8D_0\omega(k)/\xi\).
+
+It remains to bound the unmatched points near cell boundaries. For an axis pair we may replace \(u\) by its perpendicular component, under which chords in the same cell row or column match identically with zero unmatched points. For a slanted pair, unmatched points must lie within the coordinate displacement of a cell boundary; because each coordinate along a slanted line advances by at least \(1\) per lattice point, each cell contains at most \(O(n/(MK_0)+1)\) unmatched points. Inside any single time subinterval of width \(a\), the enlarged time slab intersects each line in at most two segments of combined length at most \(2\sqrt{a+4/M}\), which cross at most \(O(M\sqrt{a+4/M}+1)\) cells (a constant plus \(M\) times the total coordinate variation). Since each cell weights an unmatched point by at most \(2m_\alpha/|B_\alpha|\le 2B/n\), the unmatched contribution over an entire subinterval is \(O_{B,H_0,\xi}(K_0^{-1})+O_M(n^{-1})\). Meanwhile, the paired terms multiply the subinterval increment \(\xi/(64D_0)\) by \(8D_0/\xi\), giving feedback coefficient at most \(1/8\). Summing \eqref{eq:Fstep} on each subinterval and iterating therefore gives
+\[
+ \max_{k\le N}\omega(k)\le C_{B,H_0,\xi}/K_0+O_{M,B,H_0,\xi}(n^{-1}).
+\]
+
+Finally, suppose \(\ell,\ell'\) are parallel short lines meeting a common sub-box in lattice points, and choose \(u\) to be the difference of those two lattice points (passing to its perpendicular component if the pair is horizontal or vertical). Pairing points of \(B_{\alpha(k)}\cap\ell\) and \(B_{\alpha(k)}\cap\ell'\) in \eqref{eq:recursion} now compares \(W/p_{\le 1}(s_\ell)\) rather than \(W\). Because \(p_{\le 1}(s_\ell)\ge\xi/4\) and \(W/Z_k\le 2\), the ratio \([W(w;k)/p_{\le 1}(s_\ell(k))]/Z_k\) is bounded by \(8/\xi\), while the logarithmic difference across the remaining \(D_0-1\) transverse directions is at most \(4(D_0-1)\omega(k)/\xi\), giving a pointwise ratio difference of \(O_\xi(D_0\omega(k))\). Summing over at most \(n/M\) paired points and \(O(n/(MK_0)+1)\) unmatched points and dividing by \(|B_{\alpha(k)}|=n^2/M^2\) establishes \eqref{eq:ratelip}.
+\end{proof}
+
+Because \eqref{eq:ratelip} shows that short-line rates vary negligibly within any sub-box \(C=B_{\beta i}\), we can approximate the signature evolution inside \(C\) by a single spatially constant linear operator. Fix a representative lattice point \(w_C\in C\), set \(\lambda_{C,d}(k)=\lambda_{\ell_d(w_C)}(k)\) for \(0\le k<N\), and let \(\Q_C(k)\) denote the infinitesimal generator acting on signature columns \(v\in\R^{\{0,1\}^{\D_{\mathrm S}}}\): its diagonal entries are \(-\sum_d\lambda_{C,d}(k)\) and it moves mass from \(a\) to \(a+e_d\) at rate \(\lambda_{C,d}(k)\) whenever \(a_d=0\), mirroring the Poisson derivatives \(p_0'=-p_0\) and \(p_1'=p_0-p_1\). For reduced signatures we apply the same rule with the distinguished direction omitted, and for ordered pairs of endpoints in \((C',C)\) we use the tensor generator \(\Q_{C'}\otimes I+I\otimes\Q_C\).
+
+Notice that each column sum of \(\Q_C(k)\) equals minus the total rate of the signature's already-occupied directions (corresponding to closure transitions out of \(\{0,1\}^{\D_{\mathrm S}}\)), while every row and column has \(\ell_1\) norm bounded by \(2\sum_d\lambda_{C,d}(k)\); the two-endpoint generator obeys the sum of the two single-endpoint bounds. For large \(n\), the Euler step matrix \(I+\Q\) is therefore entrywise nonnegative and is a contraction in \(\ell_1\). At each step, freezing the exact rates \(\lambda_{\ell_d(w)}(k)\) at \(\lambda_{C,d}(k)\) incurs an error of \(O(D_0 C_\lambda M/(nK_0))\) by \eqref{eq:ratelip}, and Taylor expansion adds \(O_{M,B,H_0,\xi}(n^{-2})\). Consequently, the reference signature vectors evolve by their Euler matrices with one-step \(\ell_1\) discrepancy (per vertex, per reduced vertex, or per ordered pair) at most
+\begin{equation}\label{eq:euler}
+ \epsilon_{\mathrm{Eul}}=C_{B,H_0,\xi}\frac{MD_0}{nK_0}
+       +O_{M,B,H_0,\xi}(n^{-2}),
+\end{equation}
+and because each Euler matrix contracts \(\ell_1\), propagating these discrepancies forward in time introduces no amplification.
+
+\needspace{5\baselineskip}
+\subsection{Selection and survival normalization}\label{subsec:selection}
+
+In an unpadded random greedy process, distinct points inside the same cell \(B_\beta\) would experience slightly different blocking probabilities from medium and long lines depending on their exact coordinates, coupling local long-line fluctuations back into the short-line signature counts. To eliminate this spatial drift, at each feasible draw we introduce independent \emph{padding coins} that raise every tracked live vertex's combined probability of natural deletion (self-selection and medium- or long-line closure) or a successful padding coin to a uniform cell-level budget \(\widehat h_\beta(k)\). For each positive-quota cell \(\beta\) and \(k<T_\beta\), set
+\begin{equation}\label{eq:paddinghazard}
+ \widehat h_\beta(k)=(1+2\delta)r_\beta(k)+\frac{\delta\log n}{M^2n},
+ \qquad q_\beta(k)=\prod_{j<k}(1-\widehat h_\beta(j))\quad(k\le T_\beta),
+\end{equation}
+so that \(q_\beta(k)\) is the product of these per-step survival factors with short-line deletions omitted.
+
+Before defining the process, let us check that the survival factor \(q_\beta(k)\) stays well above \(n^{-1}\). By \cref{lem:hazard}, the one-step budget satisfies \(\widehat h_\beta(k)=O(BM\log n/n)\). Cumulatively, \cref{lem:smooth} and \cref{lem:hazard} bound the leading logarithmic coefficient of \(\sum_{k<T_\beta}r_\beta(k)\) by \(1-\eta/2+\eta/20=1-9\eta/20\); sacrificing \(\eta/180\) absorbs the bounded remainder for large \(n\) and raises the coefficient to \(1-4\eta/9\). Since \(N\le c_0 n\le 2n\), \(M\ge 1\), and \(\delta<\eta/100\), it follows that
+\[
+ \sum_{k<T_\beta}\widehat h_\beta(k)
+ \le\left(1-\frac{4\eta}{9}+4\delta\right)\log n
+ \le\left(1-\frac{91\eta}{225}\right)\log n.
+\]
+Because \(\sum_{k<T_\beta}\widehat h_\beta(k)^2=O((\log n)^2/n)=o(1)\) at fixed parameters and \(91/225>1/3\), expanding \(\log(1-\widehat h_\beta)\) yields the uniform survival lower bound
+\begin{equation}\label{eq:survival}
+ q_\beta(k)\ge n^{-1+\eta/3}\qquad(0\le k\le T_\beta).
+\end{equation}
+Together with the population estimate (E1) introduced below, \eqref{eq:survival} ensures \(|U_{\alpha(k)}|\ge(1-\delta/100)Z_{\alpha(k)}|B_{\alpha(k)}|q_{\alpha(k)}=\Omega(n^{1+\eta/3})\gg n\) at every pre-stop draw, comfortably exceeding each cell's \(O(n)\) quota.
+
+We now define the padded random greedy process formally. Initialize \(S(0)=\varnothing\) and \(U(0)=\bigcup_{m_\beta>0}B_\beta\). Call a lattice line \(j\)-occupied at step \(k\) if \(|S(k)\cap\ell|=j\). At each step \(0\le k<N\), let \(\alpha=\alpha(k)\), choose a point \(x_k\) uniformly at random from the current live cell \(U_\alpha(k)=U(k)\cap B_\alpha\), add \(x_k\) to \(S\), and delete from \(U\) both \(x_k\) and all remaining live points on every lattice line that thereby becomes \(2\)-occupied.
+
+For any live vertex \(w\in U_\beta(k)\) in a current or future cell (\(k<T_\beta\)), the natural probability under the uniform draw of losing \(w\) through self-selection or through closure of a \(1\)-occupied medium or long line is
+\begin{equation}\label{eq:actualhaz}
+ h_k^{\mathrm{nat}}(w)=\frac{\ind_{\{w\in U_\alpha\}}+
+  \sum_{\substack{\ell\in\LM\cup\LL,\ w\in\ell\\ |S(k)\cap\ell|=1}}
+        |(U_\alpha\cap\ell)\setminus\{w\}|}{|U_\alpha|},
+\end{equation}
+where the numerators count disjoint subsets of \(U_\alpha\) because distinct lines through \(w\) intersect only at \(w\). Whenever the step is \emph{feasible}---meaning \(U_\alpha(k)\ne\varnothing\) and \(h_k^{\mathrm{nat}}(w)\le\widehat h_\beta(k)\) for every live \(w\) with \(k<T_\beta\)---we flip an independent padding coin for each such \(w\) with success probability
+\[
+ p_{\rm pad}(w;k)=\frac{\widehat h_\beta(k)-h_k^{\mathrm{nat}}(w)}
+                       {1-h_k^{\mathrm{nat}}(w)}
+ \in [0,\widehat h_\beta(k)],
+\]
+deleting \(w\) if it survived the pick and its coin succeeds. Conditionally on the pre-draw state and past exposures, these coins are independent of \(x_k\) and of one another. By construction, \((1-h_k^{\mathrm{nat}}(w))(1-p_{\rm pad}(w;k))=1-\widehat h_\beta(k)\), so on every feasible draw, the event that a tracked live vertex \(w\in U_\beta(k)\) escapes both natural deletion and a successful padding coin has conditional probability \(1-\widehat h_\beta(k)\) (with the coin affecting the live set only if \(w\) survived the pick), while the ratio \((1-p_{\rm pad}(w;k))/(1-\widehat h_\beta(k))=(1-h_k^{\mathrm{nat}}(w))^{-1}\) equals \(1+O(BM\log n/n)\). The last draw in cell \(\beta\) is step \(T_\beta-1\); tracking includes state \(T_\beta\), and padding ceases from step \(T_\beta\) onward (although geometric deletions may still remove retired vertices).
+
+To organize the martingale analysis, let \(\F_k\) be the full pre-draw exposure filtration generated by all picks \(x_j\) and all padding coins revealed at steps \(j<k\) (including coins whose outcomes did not change the live set), revealing at each step first the pick \(x_k\) and then the padding coins. Let \(\tau\) be the stopping time equal to the first state \(k\le N\) at which any of the tracking conditions (E1)--(E4) below fails, or (when \(k<N\)) the step is infeasible; at \(k=\tau<N\) with \(U_{\alpha(k)}\ne\varnothing\), the natural hazard in the feasibility check refers to a hypothetical uniform draw from \(U_{\alpha(k)}\). If every condition holds through \(N\), we set \(\tau=\infty\); otherwise we freeze the process at \(\tau\). In conditional estimates we weight step-\(k\) increments by the predictable indicator \(\ind_{\{k<\tau\}}\), noting explicitly any additional censoring.
+
+\needspace{5\baselineskip}
+\subsection{Tracking estimates}\label{subsec:tracking}
+
+We conclude this section by stating the first group of tracking conditions (E1), which control sub-box, short-line, and medium-line live populations, and deriving the resulting short- and medium-line rate comparisons. For each live vertex \(w\in U(k)\), its short-line occupation signature is \((|S(k)\cap\ell_d(w)|)_{d\in\D_{\mathrm S}}\in\{0,1\}^{\D_{\mathrm S}}\). Write \(U_{C,a}(k)\) for the set of live points of signature \(a\) in a sub-box \(C\), and \(U_{\beta,\ell,a}^{(-d)}(k)\) for the set of live points in \(B_\beta\cap\ell\) having reduced signature \(a\) (omitting the direction \(d\) of \(\ell\)).
+
+Recall the short-line reference floor \(q_*=(\xi/4)^{D_0}\), and introduce three exponentially growing error envelopes:
+\[
+ E(k)=\eps_0 e^{\kappa k/n},\qquad
+ E_P(k)=\eps_0 e^{4\kappa k/n},\qquad
+ E_D(k)=C_D\eps_0 e^{5\kappa k/n},
+ \qquad \kappa=C_1 M2^{D_0}D_0/q_*.
+\]
+Here \(C_1\) is an absolute constant and \(C_D\ge 1\) depends only on \(B,H_0,\xi\), both fixed by the drift bounds in \cref{sec:concentration}. Notice that \(E\le E_P\le E_D\) and \(E_D(N)\le C_D\eps_0 e^{5\kappa B}\) since \(N\le Bn\); accordingly, shrinking \(\eps_0\) at its stage of \eqref{eq:hierarchy} enforces all required smallness bounds before \(K_0\) and \(H_1\) are chosen. At the next two stages, we pick \(K_0\) large enough that the leading bound on \(n\epsilon_{\mathrm{Eul}}\) is small relative to \(\eps_0\), and then pick \(H_1\) large enough to satisfy
+\begin{equation}\label{eq:H1}
+ H_1\ge \frac{10^{10} B^2 M^4 K_0^4 D_0^2}{\eps_0^2 q_*^2}.
+\end{equation}
+
+At any time \(k\le T_\beta\) and for every positive-quota cell \(\beta\), condition (E1) imposes three population bounds. First, for every sub-box \(C=B_{\beta i}\) and every signature \(a\in\{0,1\}^{\D_{\mathrm S}}\),
+\begin{equation}\label{eq:E1A}
+ \left|\frac{|U_{C,a}|}{q_\beta}-\sum_{w\in C}p_a(w;k)\right|
+       \le E(k)|C|.
+\end{equation}
+Second, for every unclosed short line \(\ell\in\LS\) of direction \(d\) (meaning \(|S(k)\cap\ell|<2\)) and every reduced signature \(a\),
+\begin{equation}\label{eq:E1B}
+ \left|\frac{|U_{\beta,\ell,a}^{(-d)}|}{q_\beta}-
+           \sum_{w\in B_\beta\cap\ell}p_a^{(-d)}(w;k)\right|
+       \le E(k)\frac{n}{MH_0}.
+\end{equation}
+Third, for every medium line \(\ell\in\LM\), we require only the upper cap
+\begin{equation}\label{eq:E1C}
+ |U_\beta\cap\ell|\le 2Z_\beta q_\beta\bigl(L_\beta(\ell)+n/(MH_1)\bigr).
+\end{equation}
+
+Condition (E1) immediately pins down both the size of the active live cell and the actual short-line hit rates. Summing \eqref{eq:E1A} over all signatures and sub-boxes of the active cell \(\alpha=\alpha(k)\) gives
+\begin{equation}\label{eq:denom}
+ \frac{|U_\alpha|}{q_\alpha}=|B_\alpha|(Z_\alpha+e_\alpha),
+ \qquad |e_\alpha|\le 2^{D_0}E(k).
+\end{equation}
+Since \eqref{eq:strong} and \(p_{\le 1}\ge(2-F)/2\) imply the lower bound
+\begin{equation}\label{eq:Zstrong}
+ Z_\alpha\ge(\xi/2)^{D_0}\left(1-\frac1{50D_0}\right)^{D_0}
+ \ge \frac{49}{50}\,2^{D_0}q_*,
+\end{equation}
+taking \(\eps_0\) sufficiently small ensures \(|U_\alpha|\ge (1-\delta/100)Z_\alpha|B_\alpha|q_\alpha>0\).
+
+For an unclosed short line \(\ell\) through a live vertex \(w\), the actual probability of hitting \(\ell\) at a point other than \(w\) is \(\lambda^{\mathrm{act}}_{\ell,w}=|(U_\alpha\cap\ell)\setminus\{w\}|/|U_\alpha|\). To compare \(\lambda^{\mathrm{act}}_{\ell,w}\) against the reference rate \(\lambda_\ell\), sum \eqref{eq:E1B} over all \(2^{D_0-1}\) reduced signatures and divide by \eqref{eq:denom}. Note that \(\lambda_\ell\le 5M/(\xi n)\) because \(p_{\le 1}\ge(\xi/2)(1-1/(50D_0))\) and \(L_\alpha\le n/M\). The errors coming from the numerator, the denominator, and the exclusion of \(w\) are then bounded respectively by
+\[
+ \begin{aligned}
+ &\frac{2^{D_0-1}E(k)n/(MH_0)}{|B_\alpha|(Z_\alpha+e_\alpha)}
+    =O\left(\frac{ME(k)}{H_0q_* n}\right),\\
+ &\frac{\lambda_\ell|e_\alpha|}{Z_\alpha+e_\alpha}
+    =O\left(\frac{\xi^{-1}ME(k)}{q_*n}\right),\\
+ &\frac{1}{|U_\alpha|}=O(n^{-1-\eta/3}),
+ \end{aligned}
+\]
+using \eqref{eq:survival} in the last line. Summing these three contributions yields
+\begin{equation}\label{eq:rateerror}
+ \left|\lambda^{\mathrm{act}}_{\ell,w}-\lambda_\ell\right|
+ \ll (1+\xi^{-1})\frac{M E(k)}{q_* n}+O(n^{-1-\eta/3}),
+\end{equation}
+where the first implied constant is absolute. Because \(q_*\le\xi/4\), we have \(\lambda_\ell\le 5M/(4q_*n)\), and repeating the comparison without omitting \(w\) bounds the full short-line hit probability by \(6M/(q_*n)\) once \(\eps_0\) is small. Moreover, the directions \((j,1)\) for \(1\le j\le H_0\) show that \(D_0\ge H_0\), while our choice \(H_0\ge 160B/\xi\) gives \(\xi^{-1}\le H_0/(160B)\le H_0/160\); hence \(H_0(1+\xi^{-1})\ll 2^{D_0}\) with an absolute implied constant. Consequently, the constant \(C_1 2^{D_0}\) in \(\kappa\) can absorb the coefficient from \eqref{eq:rateerror} (even after multiplying by \(H_0\) when short-line errors are normalized at scale \(n/(MH_0)\)) as well as the \(\ell_1\) and \(\ell_\infty\) norms of the Euler generators, with \(C_1\) remaining absolute and independent of \(K_0,H_1,n\).
+
+Finally, \eqref{eq:E1C} yields uniform upper bounds on medium-line hits and shows that medium lines and self-selection contribute negligibly to each vertex's natural deletion hazard.
+
+\begin{lemma}[Medium lines]\label{lem:medium}
+Whenever (E1) holds at a pre-draw state with \(k<N\), the probability that a uniform draw from the current live cell hits a fixed medium line satisfies
+\[
+ \frac{|U_{\alpha(k)}\cap\ell|}{|U_{\alpha(k)}|}\le
+      \frac{3L_{\alpha(k)}(\ell)}{|B_{\alpha(k)}|}+\frac{3M}{nH_1}.
+\]
+The sum of the deterministic upper bounds over the schedule is at most \(1/40\). For every \(w\in U_\beta(k)\) with \(k<T_\beta\), the contribution to \(h_k^{\mathrm{nat}}(w)\) from medium lines and self-selection is at most \(\delta\log n/(4M^2n)\) for all sufficiently large \(n\). The bounds apply to a hypothetical draw at a stopped state.
+\end{lemma}
+
+\begin{proof}
+Dividing \eqref{eq:E1C} by the lower bound \(|U_\alpha|\ge(1-\delta/100)Z_\alpha|B_\alpha|q_\alpha\) cancels \(Z_\alpha q_\alpha\) and yields the displayed inequality because \(2/(1-\delta/100)<3\). Summing this deterministic majorant over all \(k<N\) and using \eqref{eq:flat} together with \(R_\ell(N)\le B/H_0+O_M(n^{-1})\) gives a total of at most \(3B/H_0+3BM/H_1+O_M(n^{-1})\), which stays below \(1/40\) since \(3B/H_0\le 3/160\) and \(H_1\) and \(n\) are sufficiently large.
+
+For a fixed vertex \(w\in U_\beta(k)\), there are at most \(8h\) primitive directions of height \(h\), and each corresponding chord in \(B_\alpha\) satisfies \(L_\alpha(\ell)\le n/(Mh)+1\). Summing the displayed bound over all medium lines \(H_0<h\le H_1\) passing through \(w\) therefore contributes \(O(MH_1/n)+O(M^2H_1^2/n^2)\), while self-selection contributes at most \(1/|U_\alpha|=O(n^{-1-\eta/3})\). At fixed \(M,H_1\), both terms are absorbed by \(\delta\log n/(4M^2n)\) for all sufficiently large \(n\).
+\end{proof}
+
+
+\needspace{5\baselineskip}
+\section{Concentration and completion of the lifting}\label{sec:concentration}
+
+To verify that each scheduled draw stays feasible and that the padded process remains inside its tracking corridor through step \(N\), we need tight control of the long-line contribution to the deletion hazard at every live pivot. Endpoints on \(1\)-occupied long lines through a pivot determine that contribution directly (E2), ordered live pairs on \(0\)-occupied long lines supply newly created degree incidences (E3), and auxiliary incidence and line-concentration caps (E4) bound the worst-case martingale jumps. In this section we define (E2)--(E4), prove the deterministic incidence bounds and auxiliary caps, establish martingale concentration for all tracked statistics, and finish the proof of \cref{thm:lift}.
+
+\needspace{5\baselineskip}
+\subsection{Incidences at a live pivot}\label{subsec:incidences}
+
+Fix a pivot \(v\) in a positive-quota cell, together with sub-boxes \(C\subset B_\beta\) and \(C'\subset B_\gamma\) belonging to positive-quota cells. Because any nonpivot endpoint determines a unique joining line with \(v\), we can express the long-line deletion hazard at \(v\) through two incidence counts: let \(D_{C,a}(v;k)\) count live endpoints \(w\in U_{C,a}(k)\setminus\{v\}\) lying on \(1\)-occupied long lines through \(v\) (which are poised to delete \(v\) if picked), and let \(P_{C',a';C,a}(v;k)\) count ordered pairs \((u,w)\in U_{C',a'}(k)\times U_{C,a}(k)\) lying on \(0\)-occupied long lines through \(v\) (which feed births into \(D\) when \(u\) is picked), where in \(P\) the points \(u,w,v\) are required to be pairwise distinct even when \(C'=C\).
+
+We normalize these counts by the corresponding cell survival factors, setting \(\widetilde D=D/q_\beta\) and \(\widetilde P=P/(q_\gamma q_\beta)\). Each terminal test is evaluated only while the pivot \(v\) remains live and up to the minimum of the endpoint and pivot cell horizons; the algebraic definitions themselves apply at every step through those horizons, including a step whose draw kills \(v\). Writing \(\sum_{(u,w)}^v\) for the deterministic sum over ordered geometric pairs \((u,w)\) on long lines through \(v\) with \(u,w,v\) pairwise distinct, we define the deterministic reference trajectories by letting \(P^0\) start from the exact geometric count in the all-zero signature, letting \(D^0\) start at zero, and accumulating each earlier draw's geometric birth weight multiplied by the target endpoint's current reference signature weight:
+\begin{align}
+ P^0_{C',a';C,a}(v;k)
+   &=\sum_{(u,w)\in C'\times C}^{v}p_{a'}(u;k)p_a(w;k),\label{eq:Pref}\\
+ D^0_{C,a}(v;k)
+   &=\sum_{j<k}\frac{1}{|B_{\alpha(j)}|Z_j}
+        \sum_{(u,w)\in B_{\alpha(j)}\times C}^{v} W(u;j)p_a(w;k).
+       \label{eq:Dref}
+\end{align}
+To ensure adequate concentration floors even when a particular pair of sub-boxes carries few collinear triples through \(v\), we measure deviations at the scales
+\begin{align*}
+ S_P(C',C;v)&=\max\left(
+   \sum_{\substack{\ell\in\LL\\v\in\ell}} L_{C'}(\ell)L_C(\ell),
+   \frac{n^2\log n}{M^4K_0^4}\right),\\
+ S_D(C;v)&=\max\left(
+   \sum_{\substack{\ell\in\LL\\v\in\ell}} R_\ell(N)L_C(\ell),
+   \frac{n\log n}{M^2K_0^2}\right).
+\end{align*}
+Because \(W\le 1\) and \(W(u;j)/Z_j\le 2\) by \eqref{eq:strong}, the bounds \(P^0\le S_P\) and \(D^0\le 2S_D\) hold even after summing over all signatures. Moreover, defining the per-step degree source weight \(a_j^{\mathrm{src}}=|B_{\alpha(j)}|^{-1}\sum_{C'\subset B_{\alpha(j)}}S_P(C',C;v)\) (summed over all sub-boxes of the active cell), we have
+\begin{equation}\label{eq:source}
+ \sum_{j<N} a_j^{\mathrm{src}}\le (1+B)S_D,
+\end{equation}
+as follows by bounding each maximum in \(S_P\) by the sum of its two arguments: summing the geometric part over \(j<N\) recovers the geometric term in \(S_D\), while summing the floor (using \(|B_{\alpha(j)}|=n^2/M^2\) and \(N\le Bn\)) contributes at most \(B n\log n/(M^2K_0^2)\).
+
+Condition (E2) requires \(|\widetilde D-D^0|\le E_D(k)S_D\) and condition (E3) requires \(|\widetilde P-P^0|\le E_P(k)S_P\) for every coordinate in scope. By imposing \(2^{D_0}E_D(N)\le 1\) and \(2^{2D_0}E_P(N)\le 1\) at the \(\eps_0\) stage, the normalized counts---even summed over all signatures---remain bounded by \(3S_D\) and \(3S_P\) prior to stopping. Summing \(S_D\) across all sub-boxes of a cell \(\beta\) gives
+\begin{equation}\label{eq:geomD}
+ \sum_{i} S_D(B_{\beta i};v)\le C_{\mathrm{geom}} B n\log n/M
+\end{equation}
+for an absolute constant \(C_{\mathrm{geom}}\) and large \(n\). Indeed, summing the geometric term across sub-boxes yields \(\sum_{\ell\in\LL:v\in\ell} R_\ell(N)L_\beta(\ell)\); inserting \(R_\ell(N)\le n^{-1}\sum_\gamma\varrho_\gamma L_\gamma(\ell)\) and applying \cref{lem:lattice} gives a combined chart integral of at most \(4B/M\) (using \(\Lambda_\beta\le 1/M\) and \(\sum_\gamma\varrho_\gamma\Lambda_\gamma\le B\)) before the factor \(6n\log n/\pi^2\), with the fixed-parameter \(O(n)\) remainder absorbed for large \(n\), while summing the \(K_0^2\) floors adds only \(n\log n/M^2\).
+
+\medskip\noindent\emph{Feasibility.} We can now verify that conditions (E1) and (E2) automatically enforce step feasibility, so feasibility can never be the sole cause of stopping. At any state satisfying (E1) and (E2), fix \(w\in U_\beta(k)\) with \(k<T_\beta\) and sum \(D_{C,a}(w;k)\) over all sub-boxes \(C\) of the active cell \(\alpha(k)\) and all signatures \(a\), then divide by \(|U_{\alpha(k)}|\). Because the definition of \(D\) already excludes the pivot \(w\), and because the survival factor \(q_{\alpha(k)}\) cancels between numerator and denominator, the long-line contribution to \eqref{eq:actualhaz} is bounded above by
+\begin{equation}\label{eq:feasible}
+ \frac{(1+\delta/8)^2}{1-\delta/100}r_\beta(k)
+ +\frac{C_{\mathrm{geom}}\,2^{D_0}E_D(k)BM}{(1-\delta/100)Z_k}\frac{\log n}{n}
+ \le (1+2\delta)r_\beta(k)+\frac{\delta\log n}{4M^2 n}.
+\end{equation}
+Here the two factors \(1+\delta/8\) arise from \(W(u;j)/Z_j\) in \eqref{eq:Dref} and \(W(w;k)/Z_k\) after dividing by \(Z_k\), the additive error comes from summing the (E2) errors via \eqref{eq:geomD} and dividing by \((1-\delta/100)Z_k|B_{\alpha(k)}|\) after cancellation of \(q_{\alpha(k)}\), and the final inequality holds once \(\eps_0\) is chosen small enough that \(E_D(N)\le \delta q_* /(10^4 C_{\mathrm{geom}} B M^3\,2^{D_0})\). Since the denominator lower bound following \eqref{eq:Zstrong} guarantees \(U_{\alpha(k)}\ne\varnothing\) and \cref{lem:medium} bounds the medium-line and self-selection terms in \(h_k^{\mathrm{nat}}(w)\) by \(\delta\log n/(4M^2n)\), we conclude that
+\[
+ h_k^{\mathrm{nat}}(w)\le(1+2\delta)r_\beta(k)
+                  +\frac{\delta\log n}{2M^2n}<\widehat h_\beta(k).
+\]
+This calculation relies only on (E1) and (E2) at the tested state, including at \(k=\tau<N\).
+
+\needspace{5\baselineskip}
+\subsection{Geometric incidence bounds}\label{subsec:geom-inc}
+
+To control worst-case martingale jumps and pairwise off-line co-deletions, we need deterministic bounds on how many grid points can share short-height joining lines with two given pivots or with a pivot and a fixed line. For distinct points \(v,w\in G_n\), write \(vw\) for their joining line, and for any nonzero integer vector \(w-v'\) write \(\gcd(w-v')\) for the greatest common divisor of its absolute coordinates.
+
+\begin{lemma}[Harmonic and bilinear height sums]\label{lem:inc-sums}
+Let \(d(r)\) count the positive divisors of \(r\), and let \(d_{\max}=\max_{1\le r\le4n^2}d(r)\). Then \(d_{\max}=n^{o(1)}\), and for distinct \(v,v'\in G_n\) we have
+\begin{align}
+ \Phi(v,v'):=\sum_{w\in G_n\setminus vv'}
+     \frac{1}{h(vw)h(v'w)}&\ll (1+\log n)^2 d_{\max},\label{eq:Phi}\\
+ \sum_{w\in \ell\cap G_n}\frac{1}{h(vw)}&\ll (1+\log n)d_{\max}
+       \qquad(v\notin\ell).\label{eq:harmonic}
+\end{align}
+\end{lemma}
+
+\begin{proof}
+For the standard divisor bound, fix any \(a>0\); then \(j+1\le p^{aj}\) for every \(j\ge 0\) once the prime \(p\) exceeds \(2^{1/a}\), while the finitely many smaller primes each have bounded supremum \(\sup_{j\ge 0}(j+1)/p^{aj}\), so multiplying over prime powers yields \(d(m)\ll_a m^a\).
+
+To prove \eqref{eq:Phi}, partition the two heights into dyadic intervals \([H,2H)\) and \([H',2H')\), swapping \(v\) and \(v'\) if necessary so that \(H\le H'\). For each of the \(O(H^2)\) primitive directions \(d\) of height in \([H,2H)\), write \(w=v+kd\). Because \(w\notin vv'\), the integer determinant \(|\det(v'-v,d)|\) is nonzero and at most \(4n^2\), and every common divisor \(g=\gcd(w-v')\) divides it. Primitivity of \(d\) implies that each divisor \(g\) restricts \(k\) to at most one residue class modulo \(g\), while the bound \(\|w-v'\|_\infty<2gH'\) confines \(k\) in the dominant coordinate of \(d\) to an interval of length \(O(gH'/H)\), leaving \(O(H'/H)\) admissible values of \(k\) per divisor. Multiplying by \(O(H^2 d_{\max})\), dividing by \(HH'\), and summing over \(O((1+\log n)^2)\) dyadic pairs gives \eqref{eq:Phi}.
+
+To prove \eqref{eq:harmonic}, we may assume \(\ell\cap G_n\) contains at least two points (empty lines contribute zero and singletons at most one) and parametrize it as \(w=w_0+kd\) with primitive direction \(d\). Again \(g=\gcd(w-v)\) divides the nonzero determinant \(|\det(w_0-v,d)|\le 4n^2\) and restricts \(k\) to at most one residue class modulo \(g\). Fix a coordinate \(i\in\{1,2\}\) with \(|d_i|=h(d)\); for each fixed \(g\), the signed quantity \((w_i-v_i)/g\) advances with step \(d_i\) as \(k\) varies in its residue class modulo \(g\), and \(h(vw)\ge\max(1,|(w_i-v_i)/g|)\). Excluding \(O(1)\) terms nearest to zero, the reciprocals along the progression are dominated by two harmonic sums of at most \(n\) terms each; summing over at most \(d_{\max}\) divisors proves \eqref{eq:harmonic}.
+\end{proof}
+
+We now formulate the auxiliary incidence and line-concentration caps that constitute condition (E4). Writing \(S=S(k)\) for the points already selected, we define three witness counts whose witnesses \(w\) may be dead or lie in zero-quota cells:
+\begin{itemize}
+ \item \(A(v,\ell)\) counts \(w\in(\ell\cap G_n)\setminus S\) for which \(vw\) is \(1\)-occupied, where the pivot \(v\) is live and \(\ell\not\ni v\) belongs to the lattice-line family of \cref{subsec:params}.
+ \item \(Z_{\mathrm{off}}(v,v')\) sums \(1/h(v'w)\) over all \(w\in G_n\setminus(vv'\cup S)\) for which \(vw\) is \(1\)-occupied, where \(v,v'\) are distinct live pivots.
+ \item \(K_{\mathrm{off}}(v,v')\) counts those same witnesses \(w\in G_n\setminus(vv'\cup S)\) for which both \(vw\) and \(v'w\) are \(1\)-occupied.
+\end{itemize}
+Condition (E4) requires, through the minimum of the involved pivots' horizons, the three incidence caps
+\begin{equation}\label{eq:codeg}
+ A\le n^{\eta/36},\qquad Z_{\mathrm{off}}\le n^{\eta/36},\qquad K_{\mathrm{off}}\le n^{\eta/12}.
+\end{equation}
+In addition, for every coarse cell or sub-box \(C\) of a positive-quota cell \(\beta\) and every \(k\le T_\beta\), (E4) requires the long-line concentration cap
+\begin{equation}\label{eq:linecap}
+ |U(k)\cap C\cap\ell|\le\max(20L_C(\ell)q_\beta(k),400\log n)\qquad(\ell\in\LL),
+\end{equation}
+together with the set-concentration cap
+\begin{equation}\label{eq:setcap}
+ |U(k)\cap J|\le n^{\eta/144}\max(|J|q_\beta(k),1)
+\end{equation}
+for two deterministic families of subsets \(J\subset B_\beta\) that govern births into \(A\) and \(Z_{\mathrm{off}}\). The first family consists of the sets
+\[
+ B_\beta\cap\bigcup_{w\in\ell\cap G_n}(vw\setminus\{v\})
+\]
+for \(\ell\not\ni v\) in the lattice-line family, each of which contains all picks in \(B_\beta\) capable of creating a witness for \(A(v,\ell)\) and has cardinality at most \(n^{1+o(1)}\) by summing \(n/(Mh(vw))+1\) over \(w\in\ell\cap G_n\) and applying \eqref{eq:harmonic}. The second family consists of the positive dyadic level sets \(J_j=\{x\in B_\beta:2^j\le\psi_{v,v'}(x)<2^{j+1}\}\) of the birth-weight function
+\[
+ \psi_{v,v'}(x)=\sum_{\substack{w\in vx\cap G_n\\w\notin vv'\cup\{x\}}}
+                         \frac{1}{h(v'w)}\quad(x\notin vv'),
+ \qquad \psi_{v,v'}(x)=0\quad(x\in vv'),
+\]
+which controls the increment in \(Z_{\mathrm{off}}(v,v')\) caused by picking \(x\). Reversing the order of summation over \(x\) and \(w\) gives
+\[
+ \sum_j 2^{j+1}|J_j|
+ \le 2\sum_{w\notin vv'}\frac{n/(Mh(vw))+1}{h(v'w)}
+ =O((n/M)\Phi(v,v')+n\log n),
+\]
+where the final term uses the fact that at each height \(h\) there are at most \(8h\) primitive directions through \(v'\), each carrying \(O(n/h)\) other grid points. By \eqref{eq:harmonic} we have \(\max\psi_{v,v'}\le n^{o(1)}\), while any nonzero value is at least \(1/n\), so there are only \(O(\log n)\) nonempty dyadic levels.
+
+\needspace{5\baselineskip}
+\subsection{Joint survival and the auxiliary caps}\label{subsec:joint-surv}
+
+We now show that for any fixed target in (E4) at time \(m\) within its horizons, the probability of cap failure on \(\{\tau\ge m\}\) (with pivots live when applicable) is \(O_\eta(n^{-27})\). Because padding equalizes each tracked vertex's one-step non-short-line survival probability to \(1-\widehat h_\beta(k)\) on feasible draws, Bonferroni's inequality bounds joint survival by a product of marginal survival factors with a correction for pairwise co-deletions; from this we deduce \eqref{eq:linecap} and \eqref{eq:setcap} via falling-factorial moments, the bounds on \(A\) and \(Z_{\mathrm{off}}\) via Freedman's inequality on birth counts, and the bound on \(K_{\mathrm{off}}\) via a prescribed-pick moment calculation.
+
+\begin{proposition}[Joint survival and incidence caps]\label{prop:joint-survival}
+Fix a deterministic target in (E4) at time \(m\) within its horizons. The probability that its cap fails on \(\{\tau\ge m\}\), with its pivots live when applicable, is \(O_\eta(n^{-27})\).
+\end{proposition}
+
+\begin{proof}
+\noindent\emph{Line-hit bounds.} Before stopping, medium-line hit probabilities are bounded by \cref{lem:medium}. For a long line \(\ell\in\LL\), dividing \eqref{eq:linecap} by \eqref{eq:denom} bounds the probability of picking a point on \(\ell\) at step \(k<\tau\) by
+\begin{equation}\label{eq:longhit}
+ p_\ell^{\rm up}(k)=\frac{40 L_{\alpha(k)}(\ell)}
+                          {q_*|B_{\alpha(k)}|}
+                       +O(n^{-1-\eta/3}\log n).
+\end{equation}
+Taking a positive deterministic remainder in \eqref{eq:longhit}, its sum over \(k<N\) is \(o(1)\), while the geometric term integrates to at most \(40B/(q_* H_1)+o(1)\) by the cell quotas and chord bound; enlarging \(H_1\) and then \(n\) therefore ensures \(\sum_k p_\ell^{\rm up}(k)\le 1/8\) for every long line. For medium lines we take \(p_\ell^{\rm up}(k)\) to be the deterministic majorant of \cref{lem:medium}, whose schedule sum is at most \(1/40\), and for short lines we set \(p_\ell^{\rm up}(k)=0\) when bounding co-deletions arising from the natural mechanisms in \eqref{eq:actualhaz}.
+
+Observe that two distinct live vertices \(u,w\) can both suffer natural deletion from a pick on their joining line \(uw\) only if \(uw\) is medium or long and already \(1\)-occupied (a pick on an empty joining line removes at most the picked endpoint itself). Any pick off \(uw\) that naturally deletes both \(u\) and \(w\) is counted by \(K_{\mathrm{off}}(u,w)\), so by \eqref{eq:codeg}, \eqref{eq:denom}, and \eqref{eq:survival} the off-line co-deletion probability is at most \(O(n^{-1-\eta/4})\).
+
+\medskip\noindent\emph{Joint survival.} Fix a set \(F\) of \(r\) vertices in current or future cells at step \(k\). On histories where \(F\subset U(k)\) and \(k<\tau\), ignoring short-line deletions only increases the survival probability. By Bonferroni's inequality, the conditional probability that every vertex in \(F\) escapes natural deletion is at most \(1-\sum_{w\in F}h_k^{\mathrm{nat}}(w)\) plus the sum of pairwise co-deletion probabilities. Since \(1-\sum_w h_k^{\mathrm{nat}}(w)\le\prod_w(1-h_k^{\mathrm{nat}}(w))\), multiplying by the independent padding survival factors \(\prod_w(1-p_{\rm pad}(w;k))\) produces the main product \(\prod_{w\in F}(1-\widehat h_{\beta(w)}(k))\) plus the same additive correction. Whenever \(r=O(\log n)\), the main product is \(1-o(1)\), so this upper bound is absorbed into the multiplicative correction \(\exp\bigl(2\sum_{\{u,w\}\subset F}p_{uw}^{\rm up}(k)+O(r^2 n^{-1-\eta/4})\bigr)\), where \(p_{uw}^{\rm up}\) is the hit bound for the joining line \(uw\).
+
+When all \(r\) vertices of \(F\) lie on a single long line \(\ell\), we can sharpen this estimate by removing the common closing event on \(\ell\) from each natural-deletion event before applying Bonferroni's inequality. This reduces each marginal natural-deletion probability by at most \(p_\ell^{\rm up}(k)\) and leaves only off-line co-deletions; after multiplying by the independent padding factors, the conditional joint survival probability is at most \(\prod_{w\in F}(1-\widehat h_{\beta(w)}(k)+p_\ell^{\rm up}(k))\cdot\exp(O(r^2 n^{-1-\eta/4}))\).
+
+Fix a set \(F\) whose cells all have horizons at least \(m\), write \(s_k\) for the resulting deterministic one-step survival majorant of \(F\), and set \(A_k=\{F\subset U(k)\}\). Predictability of \(\{k<\tau\}\) gives
+\[
+ \Prb(A_{k+1},\tau\ge k+1)
+ \le \E\!\left[\ind_{\{A_k,\ k<\tau\}}
+                   \Prb(A_{k+1}\mid\F_k)\right]
+ \le s_k\Prb(A_k,\tau\ge k),
+\]
+and iterating over \(0\le k<m\) bounds \(\Prb(F\subset U(m),\,\tau\ge m)\) by \(\prod_{k<m} s_k\).
+
+\medskip\noindent\emph{Factorial moments.} We first apply this product bound to verify \eqref{eq:linecap} for a fixed box \(C\subset B_\beta\) and long line \(\ell\in\LL\). Setting \(r=\lceil 30\log n\rceil\) and \(L=L_C(\ell)\), we may assume \(L\ge r\) (otherwise the count automatically stays below \(400\log n\) for large \(n\)). For any \(r\) points on \(C\cap\ell\), the common-line bound gives joint survival at most \((1+o(1))e^{r/4}q_\beta(m)^r\) because \(\sum_{k<m}p_\ell^{\rm up}(k)\le 1/8\) and \(\max_k\widehat h_\beta(k)=o(1)\). Hence the expectation of the \(r\)-th falling factorial of \(|U(m)\cap C\cap\ell|\) multiplied by \(\ind_{\{\tau\ge m\}}\) is at most \((1+o(1))(e^{1/4}Lq_\beta(m))^r\). At the threshold \(T_{\mathrm{cap}}=\max(20Lq_\beta(m),400\log n)\), we have \(T_{\mathrm{cap}}-r\ge 0.92\,T_{\mathrm{cap}}\) for large \(n\) and the falling factorial is at least \((T_{\mathrm{cap}}-r)^r\), so Markov's inequality yields a failure probability of at most \(2e^{-r}\).
+
+For a deterministic set \(J\subset B_\beta\) in \eqref{eq:setcap}, choose \(r_0=\lceil 4000/\eta\rceil\) and apply the general joint-survival bound. Since every pair's integrated hit rate is at most \(1/4\) and the off-line correction sums to \(o(1)\), any \(r_0\)-tuple in \(J\) has joint survival at most \(C_\eta q_\beta(m)^{r_0}\). Applying Markov's inequality to the \(r_0\)-th falling factorial of \(|U(m)\cap J|\) multiplied by \(\ind_{\{\tau\ge m\}}\) at the threshold \(n^{\eta/144}\max(|J|q_\beta(m),1)\) (which tends to infinity with \(n\), so an extra factor of \(2\) absorbs the ratio between the falling factorial and the \(r_0\)-th power) bounds the failure probability of \eqref{eq:setcap} by \(2C_\eta n^{-r_0\eta/144}=O_\eta(n^{-27})\).
+
+\medskip\noindent\emph{Birth counts.} To prove the caps on \(A(v,\ell)\) and \(Z_{\mathrm{off}}(v,v')\), we upper-bound each variable by counting only births: stop predictably before step \(k\) whenever \(k\ge\tau\) or a relevant pivot is already dead, and ignore any step that picks a pivot itself. On any history where the pivots stay live through \(m\), the cumulative birth count dominates the actual variable. A birth for \(A(v,\ell)\) occurs only if \(x_k\) belongs to the first deterministic family of sets above and adds at most \(1\) (since \(vx_k\) meets \(\ell\) in at most one point), whereas a birth for \(Z_{\mathrm{off}}(v,v')\) adds at most \(\psi_{v,v'}(x_k)\).
+
+Dividing \eqref{eq:setcap} by \eqref{eq:denom} bounds the conditional probability of picking from a fixed set \(J\subset B_\alpha\) at step \(k<\tau\) by
+\[
+ O\bigl(n^{\eta/144}|J|/|B_\alpha|+
+           n^{-1-\eta/3+\eta/144}\bigr).
+\]
+Applying the cardinality bound \(|J|\le n^{1+o(1)}\) for the first family, and summing over the dyadic level sets \(J_j\) weighted by \(2^{j+1}\) for the second (where \(\sum_j 2^{j+1}|J_j|\le n^{1+o(1)}\) and \(\sum_j 2^{j+1}\le n^{o(1)}\)), shows that over all \(N\) steps the compensator (the sum of conditional expected birth increments) for either variable is at most \(n^{\eta/144+o(1)}\). Because the individual birth jumps are nonnegative and bounded by \(R_{\mathrm{raw}}=1\) and \(R_{\mathrm{raw}}=n^{o(1)}\) respectively, the predictable variance sum is at most \(R_{\mathrm{raw}}\) times the compensator. Since a cap failure forces a centered deviation of at least \(n^{\eta/36}-n^{\eta/144+o(1)}\), Freedman's inequality \cite{freedman} gives failure probabilities bounded by \(\exp(-n^{\eta/36-o(1)})\).
+
+\medskip\noindent\emph{Prescribed picks and common witnesses.} Finally, consider \(K_{\mathrm{off}}(v,v')\). Each witness \(w\) requires two distinct earlier picks \(x,x'\) lying on \(vw\) and \(v'w\) respectively (and avoiding \(v,v',w\)). A fixed pick \(x\) lying on a line through \(v\) avoiding \(v'\) can serve as the \(vw\) pick for at most \(A(v',vx)\) witnesses, with the symmetric bound for the \(v'w\) role. Because a non-pivot pick creates at most one incidence on a fixed transverse line, the terminal \(A\) count on \(\{\tau\ge m\}\) can exceed its cap \(n^{\eta/36}\) by at most \(1\), so each pick participates in at most \(O(n^{\eta/36})\) witnesses. Consequently, if \(K_{\mathrm{off}}(v,v')\ge n^{\eta/12}\) then for \(r=\lceil 360/\eta\rceil\) we may greedily select at least \((n^{\eta/12}/2)^r\) ordered \(r\)-tuples of witnesses whose \(2r\) supplying pick steps are all distinct.
+
+To bound the expected number of such tuples, fix distinct points \(x_1,\ldots,x_{2r}\) and distinct pick steps \(t_1<\cdots<t_{2r}\). We claim that
+\begin{equation}\label{eq:prescribed}
+ \Prb(\tau>t_{2r},\ x_{t_i}=x_i\ \text{for all }i)
+ \le C_r\prod_{i=1}^{2r}\frac{2}{q_*|B_{\alpha(t_i)}|}.
+\end{equation}
+If any \(x_i\) lies outside \(B_{\alpha(t_i)}\) the event is empty; otherwise, every not-yet-picked \(x_i\) must survive until step \(t_i\). On every non-prescribed step we apply our general joint-survival bound to the remaining unpicked subset (all points and pairs lie within their horizons), while at each prescribed step \(t_i\) we bound the selection probability of \(x_i\) by \(1/|U_{\alpha(t_i)}|\le 2/(q_*|B_{\alpha(t_i)}|q_{\alpha(t_i)}(t_i))\) and drop the survival requirement for the other points across that single step. Multiplying these conditional bounds cancels every factor \(q_{\alpha(t_i)}(t_i)\) against the product of marginal survival factors, leaving at most \(2r\) skipped factors per point whose inverse product is \(1+o(1)\); meanwhile, the pairwise joining-line exponents are bounded by \(1/4\) per pair and the off-line corrections sum to \(o(1)\), establishing \eqref{eq:prescribed}.
+
+For any fixed line \(\ell\), summing the weight \(1/|B_{\alpha(k)}|\) over all steps \(k<N\) and all grid points on \(\ell\cap B_{\alpha(k)}\) gives at most \(B|\ell\cap G_n|/n\le 2B/h(\ell)\). Summing \eqref{eq:prescribed} over all witness \(r\)-tuples and all assignments of their \(2r\) pick steps and pick locations, and dropping distinctness in the upper bound, bounds the expected number of valid \(r\)-tuples by \(C_r(16B^2\Phi(v,v')/q_*^2)^r\). Applying \eqref{eq:Phi} and Markov's inequality yields a failure probability of at most \(n^{-29}\) for large \(n\), using the auxiliary caps only at steps strictly before \(\tau\).
+\end{proof}
+
+\needspace{5\baselineskip}
+\subsection{Concentration for cell and line populations}\label{subsec:pop-conc}
+
+With the auxiliary caps of (E4) established, we turn to the population estimates in (E1). Separating the exposure at each step into the random pick followed by the independent padding coins, we compare the conditional drift of each sub-box, short-line, and medium-line statistic against the deterministic Euler evolution, propagate errors forward without amplification, and control the centered fluctuations via Freedman's inequality.
+
+\begin{proposition}[Concentration of cell and line populations]\label{prop:population-concentration}
+Fix a deterministic time \(m\) and a cell or line coordinate in (E1) within its horizon. The probability that the coordinate fails its estimate on \(\{\tau\ge m\}\) is at most \(n^{-25}\) for large \(n\).
+\end{proposition}
+
+\begin{proof}
+Recall that for a martingale whose differences are bounded in absolute value by \(R_{\mathrm{cen}}\) and whose predictable quadratic variation sums to at most \(V\), Freedman's inequality \cite{freedman} bounds the probability of an absolute deviation of at least \(u\) by
+\begin{equation}\label{eq:freedman}
+ 2\exp\left(-\frac{u^2}{2(V+R_{\mathrm{cen}}u/3)}\right).
+\end{equation}
+Working in the filtration \(\F_k\) of \cref{subsec:selection}, at each step we first reveal the pick \(x_k\) (averaging over the padding coins at their \(\F_k\)-measurable probabilities) and then reveal the relevant padding coins in a fixed deterministic order. A raw pick increment \(Y\) satisfying \(|Y|\le R_{\mathrm{raw}}\) produces a centered martingale difference of magnitude at most \(2R_{\mathrm{raw}}\) and conditional variance at most \(R_{\mathrm{raw}}\E[|Y|\mid\F_k]\); similarly, a single padding coin of success probability \(p\) whose outcomes alter the conditional mean by at most \(b\) contributes variance at most \(p(1-p)b^2\le pb^2\).
+
+\medskip\noindent\emph{One-vertex drift.} Fix a terminal time \(m\). On any history with \(\tau\ge m\), summing (E1) before each draw \(k<m\) bounds the total normalized population (across all signatures) by \(2|C|\) in a sub-box \(C\subset B_\beta\), by \(2L_\beta(\ell)+2^{D_0-1}E(k)n/(MH_0)=O(H_0)\cdot n/(MH_0)\) on an unclosed short line \(\ell\), and by \(2Z_\beta(L_\beta(\ell)+n/(MH_1))\) on a medium line.
+
+Consider a single live vertex \(w\in U_\beta(k)\). Excluding self-selection, a pick \(x_k\) can hit at most one short line through \(w\), and that event is disjoint from natural deletion through medium or long lines because distinct lines through \(w\) share no other point. A short-line hit either transports the signature of \(w\) (on a \(0\)-to-\(1\) hit) or deletes \(w\) (on a \(1\)-to-\(2\) hit). After averaging over the padding coins and dividing by \(q_\beta(k+1)=q_\beta(k)(1-\widehat h_\beta(k))\), each normalized vertex retains unit base mass, while the short-line transitions carry the residual factor \((1-h_k^{\mathrm{nat}}(w))^{-1}\); since \(h_k^{\mathrm{nat}}(w)=O(BM\log n/n)\) and the total short-hit rate is \(O(MD_0/(q_* n))\), replacing this factor by \(1\) incurs an error of \(O(n^{-2}\log n)\) at fixed parameters. Replacing the actual short-line rates \(\lambda^{\mathrm{act}}_{\ell,w}\) (which already exclude self-selection) by the sub-box representative rates \(\lambda_{C,d}(k)\) via \eqref{eq:rateerror} and \eqref{eq:ratelip}, and noting that each rate enters at most two positions in each column of \(\Q_C(k)\), we see that the conditional drift of the normalized signature vector in \(C\) equals \(\Q_C(k)\) applied to the current vector up to an \(\ell_1\) error of at most its normalized population times
+\begin{equation}\label{eq:population-error}
+ C(1+\xi^{-1})\frac{MD_0 E(k)}{q_*n}
+   +O(\epsilon_{\mathrm{Eul}})+O(n^{-1-\eta/3}+n^{-2}\log n).
+\end{equation}
+
+\medskip\noindent\emph{Short test lines.} For a short test line \(\ell\in\LS\) of direction \(d\), we track the reduced signature omitting \(d\), censor the increment on any step that closes \(\ell\), and stop further increments once \(\ell\) is closed. At a live vertex \(w\in B_\beta\cap\ell\), let \(c\) be the probability that the pick closes \(\ell\), let \(\pi_w\) be the probability of a self-pick that closes \(\ell\), let \(r_{d'}\) be the transverse short-hit rates excluding self-selection, and abbreviate \(\nu=h_k^{\mathrm{nat}}(w)\). Because \(\pi_w\) accounts for the overlap between closing \(\ell\) and natural deletion, the normalized post-step conditional weights for staying unchanged and for a transverse \(0\)-to-\(1\) jump in direction \(d'\) are respectively
+\[
+ \frac{1-\nu-c+\pi_w-\sum_{d'} r_{d'}}{1-\nu},
+ \qquad \frac{r_{d'}}{1-\nu}.
+\]
+(A pick on a previously empty \(\ell\) changes only the omitted coordinate \(d\) unless it selects \(w\) itself.) Censoring closure skips the subtraction of the old normalized mass with probability \(c\), shifting the no-change drift coefficient by
+\[
+ -\frac{c-\pi_w}{1-\nu}+c
+       =\frac{\pi_w-c\nu}{1-\nu}.
+\]
+Both this correction and the transverse rate adjustments \(O(\widehat h_\beta\sum_{d'} r_{d'})\) are absorbed by \eqref{eq:population-error}, and on every history where \(\ell\) remains unclosed through step \(m\) the censored increments coincide identically with the true increments.
+
+\medskip\noindent\emph{Medium test lines.} For a medium test line \(\ell\in\LM\), we retain the full signature and apply the same closure censoring. Here closing \(\ell\) is already part of natural deletion, so censoring the loss of the old population adds \(+c\) times that population to the conditional drift. To dominate this positive drift deterministically, set
+\[
+ u_\ell(k)=4L_{\alpha(k)}(\ell)/|B_{\alpha(k)}|+4M/(nH_1),
+ \qquad g_\ell(j)=\prod_{k<j}(1+u_\ell(k)).
+\]
+By \cref{lem:medium}, we have \(u_\ell(k)-c\ge M/(nH_1)\) and \(g_\ell(j)\le\exp(4B/H_0+4BM/H_1+o(1))<1.04\). Let \(X_k\) denote the true population vector on \(\ell\) in sub-box \(C\) divided by \(q_\beta(k)\), and rescale it further by \(g_\ell(k)^{-1}\). Writing \(\Lambda=\sum_d\lambda_{C,d}(k)\), since \(u_\ell,\Lambda=O(n^{-1})\) we have \((u_\ell-c)-\Lambda u_\ell>0\) for large \(n\), which gives the entrywise matrix inequality
+\[
+ \frac{(1+c)I+\Q_C(k)}{1+u_\ell(k)}\ \le\ I+\Q_C(k).
+\]
+Letting \(\Delta_k\) denote the censored increment of \(X_k\) stopped before any draw with \(k\ge\tau\) or \(\ell\) closed, we decompose on any unclosed terminal history:
+\[
+ \frac{X_{k+1}}{g_\ell(k+1)}-\frac{X_k}{g_\ell(k)}
+ =\frac{\Delta_k-\E(\Delta_k\mid\F_k)}{g_\ell(k+1)}
+  +\frac{\E(\Delta_k\mid\F_k)-u_\ell(k)X_k}{g_\ell(k+1)}.
+\]
+The second term is \(\F_k\)-measurable, and the entrywise inequality yields an upper Euler recursion with error bounded by \eqref{eq:population-error} times the rescaled population. (If \(\ell\) closes before \(m\), its live population is zero and \eqref{eq:E1C} holds trivially.)
+
+\medskip\noindent\emph{Propagation to a fixed time.} To turn these one-step recursions into a bound at the fixed terminal time \(m\), we propagate each sub-box recursion forward using products of the deterministic Euler matrices \(I+\Q_C\) (or their reduced counterparts for short lines), and for line targets we sum across all sub-boxes meeting the line. For any fixed terminal coordinate or row sum \(e^\top\), the propagated weight vector \(e^\top(I+\Q_C(m-1))\cdots(I+\Q_C(k+1))\) has all entries in \([0,1]\) because every Euler factor is nonnegative with column sums at most \(1\). Applying these deterministic weights to the centered stopped increments in each sub-box before summing yields a martingale targeting the terminal coordinate, while the drift errors sum in \(\ell_1\) without amplification.
+
+Measure the three coordinate types at their natural scales \(S_{\mathrm{pop}}=|C|\) for a sub-box, \(S_{\mathrm{pop}}=n/(MH_0)\) for a short line, and \(S_{\mathrm{pop}}=L_\beta(\ell)+n/(MH_1)\) for a medium line; on the histories under consideration, the pre-stop normalized populations are bounded respectively by \(2S_{\mathrm{pop}}\), \(O(H_0 S_{\mathrm{pop}})\), and \(2S_{\mathrm{pop}}\). Because each reference population is bounded by its geometric count, \eqref{eq:euler} implies that propagating the reference vector from step \(0\) differs from the true reference trajectory at step \(m\) by \(O(N\epsilon_{\mathrm{Eul}})\) times that geometric count. Choosing \(K_0\) and then \(n\) large enough makes all deterministic errors other than the leading \(E(k)\) term in \eqref{eq:population-error} sum to at most \(\eps_0 S_{\mathrm{pop}}/100\). For the leading \(E(k)\) term, the absorption note following \eqref{eq:rateerror} lets us choose the absolute constant \(C_1\) so that its coefficient, after multiplying by the population bound and dividing by \(S_{\mathrm{pop}}\), is at most \(\kappa/(2n)\). Summing over \(k<m\) therefore bounds the total propagated drift error by
+\[
+ S_{\mathrm{pop}}\left(\eps_0/100+\frac{\kappa}{2n}\sum_{k<m}E(k)\right)
+ \le S_{\mathrm{pop}}\left(\tfrac12 E(m)-0.49\eps_0\right).
+\]
+In the medium-line case, \eqref{eq:strong} bounds the reference count summed over all signatures by \((1+\delta/8)Z_\beta(m)L_\beta(\ell)\); choosing \(\eps_0\) small enough that \(E(N)\le\delta q_*/100\), adding a martingale deviation of at most \(\eps_0 S_{\mathrm{pop}}/4\), and multiplying back by \(g_\ell(m)<1.04\) comfortably meets \eqref{eq:E1C}.
+
+\medskip\noindent\emph{Jump and variance bounds.} It remains to verify via \eqref{eq:freedman} that the pick and coin martingales each stay within \(\eps_0 S_{\mathrm{pop}}/8\) with failure probability at most \(\frac12 n^{-25}\). For a sub-box \(C\), a single pick \(x_k\) affects \(O(D_0(n/(MK_0)+1))\) vertices via short lines and at most \(O(q_\beta n(\log n+H_1))\) vertices in the entire cell \(B_\beta\) via medium and long lines (applying \eqref{eq:E1C}, (E2), and \eqref{eq:geomD} to \(x_k\) as pivot), plus at most \(1\) for self-selection; dividing by \(q_\beta\ge n^{-1+\eta/3}\) and adding the baseline normalization and mean-padding shift gives a raw pick jump of \(O(n^{2-\eta/3})\). For a short or medium test line \(\ell\), each transverse short direction hits at most one point of \(\ell\), while an off-line pick deletes at most \(A(x_k,\ell)\le n^{\eta/36}\) points via medium or long lines (and an on-line pick is either censored or deletes only itself); normalizing by \(q_\beta\) and including the baseline change \(O(S_{\mathrm{pop}}\log n/n)\) yields a raw pick jump of \(O(n^{1-11\eta/36})\). (A short hit can shift two signature entries, altering the bound only by an absolute factor.)
+
+For the predictable variation, any live vertex undergoes a signature change or deletion with probability \(O(MD_0/(q_* n)+\widehat h_\beta)\). Summing over the live population and adding the baseline change \(O(S_{\mathrm{pop}}\widehat h_\beta)\) gives an integrated conditional expected absolute pick change of \(O(S_{\mathrm{pop}}\log n)\), which censoring only lowers. Likewise, after the pick each padding coin shifts the normalized count by \(O(n^{1-\eta/3})\) and the sum of coin probabilities times their influences is \(O(S_{\mathrm{pop}}\log n)\) by the bound on \(\widehat h_\beta\) and the \(1+o(1)\) step-normalization factor. Because the deterministic propagation weights and \(g_\ell^{-1}\) lie in \([0,1]\), all these bounds are preserved, giving the Freedman parameters summarized below (at deviation \(\eps_0 S_{\mathrm{pop}}/8\) per exposure, using \(S_{\mathrm{pop}}=\Theta(n^2)\) for a sub-box and \(S_{\mathrm{pop}}=\Omega(n)\) for a line):
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Exposure and geometry & Raw jump & Variation bound & Freedman exponent\\
+\midrule
+Pick, sub-box & \(O(n^{2-\eta/3})\) &
+ \(O(n^{2-\eta/3}S_{\mathrm{pop}}\log n)\) & \(\Omega(n^{\eta/3}/\log n)\)\\
+Pick, short or medium line & \(O(n^{1-11\eta/36})\) &
+ \(O(n^{1-11\eta/36}S_{\mathrm{pop}}\log n)\) & \(\Omega(n^{11\eta/36}/\log n)\)\\
+One coin, any target & \(O(n^{1-\eta/3})\) &
+ \(O(n^{1-\eta/3}S_{\mathrm{pop}}\log n)\) & \(\Omega(n^{\eta/3}/\log n)\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+For large \(n\), the two tails sum to at most \(n^{-25}\) with total deviation allowance \(\eps_0 S_{\mathrm{pop}}/4\), which combines with the propagated drift bound to establish (E1) at the fixed target.
+\end{proof}
+
+\needspace{5\baselineskip}
+\subsection{Drift of the degree and pair counts}\label{subsec:inc-drift}
+
+We now apply the same drift-plus-martingale framework to the long-line degree and pair counts in (E2) and (E3), decoupling the argument into a deterministic Gronwall closure (\cref{prop:incidence-drift}) and a martingale tail bound (\cref{prop:incidence-concentration}). In the present subsection we track the conditional expected increments of \(\widetilde D\) and \(\widetilde P\) and show that once the centered martingale sum stays within \(\eps_0 S_X/4\), the exponential envelopes \(E_P\) and \(E_D\) close strictly.
+
+\begin{proposition}[Drift of long-line pair and degree counts]\label{prop:incidence-drift}
+Fix a deterministic terminal coordinate at time \(m\) within its horizons. On \(\{\tau\ge m,\ v\in U(m)\}\), its estimate in (E2) or (E3) holds if the sum of its centered stopped increments has absolute value at most \(\eps_0 S_X/4\), where \(S_X\) is its scale.
+\end{proposition}
+
+\begin{proof}
+\noindent\emph{Stopped increments.} For either normalized statistic \(X\in\{\widetilde D,\widetilde P\}\) at pivot \(v\), let \(\zeta_v=\inf\{k:v\notin U(k)\}\) be the death time of \(v\) and define the stopped, pivot-censored increment
+\[
+ \Delta_k^*X=
+   \ind_{\{k<\min(\tau,\zeta_v),\ x_k\ne v\}}
+                        \bigl(X(k+1)-X(k)\bigr),
+\]
+taken to be zero when no draw occurs. The pre-draw indicator \(\ind_{\{k<\min(\tau,\zeta_v)\}}\) is \(\F_k\)-measurable, and a pick \(x_k\ne v\) still contributes even if it kills \(v\). On the event \(\{\tau\ge m,\ v\in U(m)\}\), these increments match the true increments of \(X\) at every step \(k<m\), and every companion signature entering the drift stays in scope. Write \(\pi_v=\Prb(x_k=v\mid\F_k)=O(n^{-1-\eta/3})\) before stopping.
+
+\medskip\noindent\emph{Reference trajectories.} Ordered by \((C',a';C,a)\), the pair reference \(P^0\) in \eqref{eq:Pref} advances under the tensor generator \(\Q_{C'}\otimes I+I\otimes\Q_C\); the tensor cross term is \(O(n^{-2})S_P\), so by \eqref{eq:euler} the total one-step Euler discrepancy is \(O(\epsilon_{\mathrm{Eul}}S_P)\). For the degree reference \(D^0\) in \eqref{eq:Dref}, the previously accumulated terms advance under the one-endpoint generator \(\Q_C\) with error \(O(\epsilon_{\mathrm{Eul}}S_D)\), while the newly added step-\(k\) source equals
+\begin{equation}\label{eq:Dsource}
+ \frac{1}{|B_{\alpha(k)}|Z_k}
+       \sum_{C'\subset B_{\alpha(k)}}\sum_{a'} P^0_{C',a';C,a}(v;k)
+\end{equation}
+up to an error of \(O(a_k^{\mathrm{src}}/n)\): indeed, replacing the signature of \(w\) at step \(k+1\) by its value at step \(k\) costs \(O(MD_0/(\xi n))\) per weighted endpoint, \(W(u;k)/Z_k\le 2\), and summing over geometric pairs divided by \(|B_{\alpha(k)}|\) is at most \(a_k^{\mathrm{src}}\).
+
+\medskip\noindent\emph{Pair drift.} Consider an existing live pair \((u,w)\) counted in \(\widetilde P\), and abbreviate \(\nu_i=h_k^{\mathrm{nat}}(i)\), \(H_i=\widehat h_{\beta(i)}(k)\), and \(p_i=p_{\rm pad}(i;k)\) for \(i\in\{u,w\}\). Letting \(c\) denote the conditional probability that both \(u\) and \(w\) undergo natural deletion on the pick, the joint survival probability ignoring short-line hits is
+\[
+ (1-H_u)(1-H_w)+(1-p_u)(1-p_w)(c-\nu_u\nu_w).
+\]
+Because the joining line \(uw\) is \(0\)-occupied, simultaneous natural deletion can occur only off \(uw\), so \(c=O(n^{-1-\eta/4})\); dividing by the next survival factor \((1-H_u)(1-H_w)\) therefore leaves a relative discrepancy of \(O(n^{-1-\eta/4}+(\log n/n)^2)\) relative to the old normalized mass.
+
+Turning to occupation changes on the joining line and short lines, a pick on \(uw\) other than \(u,w,v\) turns the joining line \(1\)-occupied and removes the pair from \(\widetilde P\); this event has probability at most \(p_\ell^{\rm up}(k)=O(M/(q_*H_1 n))+O(n^{-1-\eta/3}\log n)\). A single short-line hit at \(u\) or \(w\) contributes the expected tensor transition with rate error bounded by \eqref{eq:rateerror}. Simultaneous events involving two hits are negligible: two short hits at \(u\) and \(w\) require picking one of at most \(D_0^2\) intersection points (since \(u,w\) lie on a long line and share no short line); a short hit at one endpoint combined with a natural off-line deletion at the other requires picking a point counted by \(A\) on one of the \(D_0\) short lines through the first endpoint (charging an endpoint pick itself at \(O(n^{-1-\eta/3})\)), giving total mixed-pick probability \(O(n^{-1-11\eta/36})\); and a short hit combined with padding at either endpoint costs \(O(n^{-2}\log n)\). Finally, censoring \(x_k=v\) adds \(\pi_v\widetilde P\) to the drift because selecting \(v\) turns every \(0\)-occupied long line through \(v\) into a \(1\)-occupied line and thus removes the entire existing pair count; this term is negligible on the scale \(S_P/n\).
+
+\medskip\noindent\emph{Degree drift and source.} For \(\widetilde D\), picking \(v\) would close every \(1\)-occupied long line through \(v\) and wipe out \(\widetilde D\), so censoring \(x_k=v\) adds \(\pi_v\widetilde D\), while the drift of existing incidences matches the single-vertex calculation leading to \eqref{eq:population-error}.
+
+A new degree incidence \((v,w)\) is born before padding when the draw picks a live partner \(u\ne v\) on a \(0\)-occupied long line through \(v\) containing a live partner \(w\ne u,v\). Because \(u\) and \(w\) lie on a previously empty long line, picking \(u\) triggers no short-line transition at \(w\) and raises the joining line's occupation only to \(1\), leaving padding as the sole deletion mechanism for \(w\) on that draw. After dividing by \(q_\beta(k+1)\), the padding survival ratio is \(1+O(\log n/n)\), while the survival factor \(q_{\alpha(k)}\) cancels between \(\widetilde P\) and \(|U_{\alpha(k)}|\) and \(q_\beta(k)\) cancels against the degree normalization. Hence the conditional expected normalized birth equals \eqref{eq:Dsource} with \(\widetilde P\) in place of \(P^0\), \(Z_k+e_{\alpha(k)}\) in place of \(Z_k\), and a relative factor \(1+O(\log n/n)\) on each summand. Using (E3), \eqref{eq:denom}, the pre-stop bound \(3S_P\) on the total pair count, and the fact that the reference source \eqref{eq:Dsource} is at most \(2a_k^{\mathrm{src}}\) with denominator perturbation
+\[
+ \left|\frac{Z_k}{Z_k+e_{\alpha(k)}}-1\right|
+   =\frac{|e_{\alpha(k)}|}{Z_k+e_{\alpha(k)}}
+   \le \frac{2^{D_0+1}}{q_*} E(k),
+\]
+we bound the discrepancy between the actual normalized birth and \eqref{eq:Dsource} by
+\begin{equation}\label{eq:sourceerror}
+ C\frac{2^{D_0}}{q_*}(E(k)+E_P(k))a_k^{\mathrm{src}}+O(\log n/n)a_k^{\mathrm{src}}.
+\end{equation}
+Notice also that summing over all sub-boxes of \(B_{\alpha(k)}\) and over at most \(8h\) primitive directions at each height \(h\) gives the uniform bound
+\[
+ a_k^{\mathrm{src}}\le
+  \frac{M^2}{n^2}\sum_{h\le n}8h
+  \left(\frac{n}{Mh}+1\right)
+  \left(\frac{n}{MK_0h}+1\right)
+  +\frac{\log n}{M^2K_0^2}
+  =O_{M,K_0}(\log n),
+\]
+so the scale floor \(S_D\ge n\log n/(M^2K_0^2)\) ensures that both \(O(a_k^{\mathrm{src}}/n)\) and \(O((\log n)/n)a_k^{\mathrm{src}}\) are \(o(S_D/n)\) per step.
+
+\medskip\noindent\emph{Closing the errors.} For the fixed pivot \(v\), let \(e_P(k)\) and \(e_D(k)\) be the largest scale-normalized errors among all pair and degree coordinates in scope at step \(k\). Summing the drift discrepancies over \(k<m\) on \(\{\tau\ge m,\ v\in U(m)\}\) (where every companion signature stays in scope and the initial errors vanish), the terminal error \(|X(m)-X^0(m)|\) is bounded by the absolute martingale sum plus
+\begin{align}
+ S_P\sum_{k<m}\left(\frac{2\kappa}{n}e_P(k)+
+                  \frac{\kappa}{n}E(k)+\frac{\eps_0}{25Bn}\right),
+       \label{eq:Perror}\\
+ S_D\sum_{k<m}\left(\frac{\kappa}{n}e_D(k)+
+                  \frac{\kappa}{n}E(k)+\frac{\eps_0}{25Bn}\right)
+       +C\frac{2^{D_0}}{q_*}\sum_{k<m}(E(k)+E_P(k))a_k^{\mathrm{src}} .
+       \label{eq:Derror}
+\end{align}
+Indeed, the row norms of the one- and two-endpoint generators are \(O(MD_0/(\xi n))\) and twice that bound, while \eqref{eq:rateerror} and the pre-stop bounds \(3S_D,3S_P\) control the terms multiplying \(E(k)\); increasing the absolute constant \(C_1\) absorbs all these coefficients. Taking \(K_0\) and \(H_1\) sufficiently large absorbs the Euler representative error and the joining-line hit error into \(\eps_0/(25Bn)\) (crucially, every term requiring \(K_0^{-1}\) small has a coefficient fixed before \(H_1\) is chosen), and taking \(n\) large absorbs every fixed-parameter \(o(n^{-1})\) remainder, including the per-step source remainders.
+
+Now choose \(C_D\ge\max(1,10C(1+B)2^{D_0}/q_*)\) for the constant \(C\) in \eqref{eq:Derror}. By \eqref{eq:source} and \(E\le E_P\le E_D\), the source sum in \eqref{eq:Derror} is at most \(E_D(m)S_D/5\). Because \(e_P(k)\le E_P(k)\) and \(e_D(k)\le E_D(k)\) for all \(k<m\), the inequality \(e^x-1\ge x\) applied to the exponential growth rates \(4\kappa/n\) and \(5\kappa/n\) gives
+\[
+ \frac{\kappa}{n}\sum_{k<m}(2e_P(k)+E(k))
+       \le \tfrac34(E_P(m)-\eps_0),\qquad
+ \frac{\kappa}{n}\sum_{k<m}(e_D(k)+E(k))
+       \le \tfrac25(E_D(m)-C_D\eps_0).
+\]
+Since \(N\le Bn\), the uniform \(\eps_0/(25Bn)\) terms sum to at most \(\eps_0 S_X/25\). Adding the centered martingale allowance \(\eps_0 S_X/4\) therefore produces
+\begin{align*}
+ \frac{|\widetilde P(m)-P^0(m)|}{S_P}
+ &\le \tfrac34E_P(m)-0.46\eps_0 < E_P(m),\\
+ \frac{|\widetilde D(m)-D^0(m)|}{S_D}
+ &\le \tfrac35E_D(m)+(0.29-0.40C_D)\eps_0 < E_D(m),
+\end{align*}
+closing both (E3) and (E2) strictly.
+\end{proof}
+
+\needspace{5\baselineskip}
+\subsection{Concentration for the degree and pair counts}\label{subsec:inc-conc}
+
+To complete the verification of (E2) and (E3), it remains to bound the martingale sum of centered stopped increments from \cref{prop:incidence-drift}. Because a single draw \(x_k\) alters a pivot's degree or pair count through four distinct geometric mechanisms---baseline rescaling, occupation updates on the joining line \(vx_k\), off-line medium and long deletions, and short-line signature transitions---that carry markedly different jump sizes and conditional rates, we telescope the post-pick conditional mean into four pieces \(Y_0,Y_1,Y_2,Y_3\) and apply Freedman's inequality to each piece alongside the padding-coin martingale.
+
+\begin{proposition}[Concentration of long-line pair and degree counts]\label{prop:incidence-concentration}
+Fix a deterministic terminal coordinate \(X\) at time \(m\) within its horizons. The probability that its centered stopped increments from \cref{prop:incidence-drift} sum to an absolute value exceeding \(\eps_0 S_X/4\) on \(\{\tau\ge m,\ v\in U(m)\}\) is at most \(n^{-25}\) for large \(n\).
+\end{proposition}
+
+\begin{proof}
+\noindent\emph{Four conditional means.} At any step with \(k<\min(\tau,\zeta_v)\), fix a candidate pick \(x\ne v\) and define four nested conditional means, all normalized by the step-\((k+1)\) survival factors and averaged over the padding coins at their pre-draw probabilities:
+\begin{itemize}
+ \item \(\overline X_0\) applies only the step-\((k+1)\) normalization and mean padding to the pre-draw incidences.
+ \item \(\overline X_1(x)\) additionally applies occupation changes along the joining line \(vx\) whenever \(vx\) is long---adding degree incidences on a previously empty \(vx\) (excluding \(x\) as an endpoint) or removing them on closure, and removing pair incidences on a previously empty \(vx\).
+ \item \(\overline X_2(x)\) additionally applies all medium- and long-line deletions occurring off \(vx\), and deletes \(x\) if still present.
+ \item \(\overline X_3(x)\) additionally applies all short-line transitions among the remaining incidences.
+\end{itemize}
+Notice that a short joining line contains no counted long-line incidence, while on a long joining line the update in \(\overline X_1(x)\) already captures every affected incidence on \(vx\); in particular, any newly born degree endpoint shares no transverse line with \(x\). Thus \(\overline X_3(x)\) equals the exact post-pick conditional mean of \(X(k+1)\), even when picking \(x\) kills \(v\).
+
+Extend the notation by setting \(\overline X_i(v)=\overline X_0\) for \(1\le i\le 3\). Before stopping and while \(v\) is live, put \(I_k=\ind_{\{x_k\ne v\}}\) and define the four telescoping pieces
+\begin{align*}
+ Y_0&=I_k(\overline X_0-X(k)),&Y_1&=I_k(\overline X_1(x_k)-\overline X_0),\\
+ Y_2&=I_k(\overline X_2(x_k)-\overline X_1(x_k)),&Y_3&=I_k(\overline X_3(x_k)-\overline X_2(x_k)),
+\end{align*}
+setting all four to zero once \(k\ge\min(\tau,\zeta_v)\). The post-pick conditional mean of \(\Delta_k^* X\) equals \(\sum_{i=0}^3 Y_i\) identically. Centering each \(Y_i\) as \(Y_i-\E[Y_i\mid\F_k]\) produces four pick-stage martingales, while revealing the coins after \(x_k\) yields a fifth martingale for \(\Delta_k^* X-\sum_{i=0}^3 Y_i\). We allocate deviation tolerance \(u=\eps_0 S_X/32\) to each of the four pick martingales and \(\eps_0 S_X/8\) to the padding martingale, using \(R_{\mathrm{cen}}\le 2R_{\mathrm{raw}}\) and \(\sum_{k<m}\Var(Y_i\mid\F_k)\le R_{\mathrm{raw}}\sum_{k<m}\E[|Y_i|\mid\F_k]\).
+
+For the baseline piece \(Y_0\), the deterministic shift \(|\overline X_0-X(k)|\) is \(O(BM\log n\, S_X/n)\), and \(Y_0\) depends on the pick solely through the censoring indicator \(I_k\) (which vanishes with probability \(\pi_v=O(n^{-1-\eta/3})\)). Its total predictable variance is therefore \(O(n^{-2-\eta/3}(\log n)^2 S_X^2)\), yielding a Freedman exponent of \(\Omega(n/\log n)\).
+
+\medskip\noindent\emph{Joining-line changes.} For \(Y_1\), \eqref{eq:linecap} and \eqref{eq:survival} bound the normalized number of live endpoints in any sub-box along a long joining line \(vx\) by
+\[
+ \frac{20 n}{MK_0 H_1}+O(n^{1-\eta/3}\log n).
+\]
+Including the \(1+o(1)\) padding and normalization factors gives raw jump bounds \(R_{\mathrm{raw},D}\le 41 n/(MK_0 H_1)+O(n^{1-\eta/3}\log n)\) for the degree and \(R_{\mathrm{raw},P}\le (40 n/(MK_0 H_1))^2+O(n^{2-\eta/3}\log n)\) for the pair.
+
+To bound the integrated conditional expected absolute change \(\sum_{k<m}\E[|Y_1|\mid\F_k]\), observe that for the degree, (E3) and \eqref{eq:denom} (using \(Z_k+e_{\alpha(k)}\ge q_*\) from \eqref{eq:Zstrong} and total pair mass at most \(2S_P\) summed over signatures) bound the integrated expected births by \((3+o(1))\sum_{k<m} a_k^{\mathrm{src}}/q_*\), whereas the integrated expected closures are at most \(3S_D\) times the uniform long-line hit sum from \eqref{eq:longhit} (which is \(O(BM/(q_* H_1))+o(1)\) on bounding chords by \(n/(MH_1)+1\)). By \eqref{eq:source}, this yields \(\sum_{k<m}\E[|Y_1|\mid\F_k]\le 4(1+B)S_D/q_*\) for the degree. For the pair, \(Y_1\) records only losses, so the same uniform line-hit sum gives \(O(BM S_P/(q_* H_1))\). Substituting these bounds and the scale floors for \(S_D,S_P\) into \eqref{eq:freedman} gives Freedman exponents bounded below, respectively, by
+\[
+ \frac{\eps_0^2 q_* H_1}{10^6(1+B)MK_0}\log n,\qquad
+ c\min\left(\frac{\eps_0^2 q_* H_1^3}{BM^3K_0^2},
+            \frac{\eps_0 H_1^2}{M^2K_0^2}\right)\log n
+\]
+for an absolute constant \(c>0\) and large \(n\); enlarging \(H_1\) at its stage of \eqref{eq:hierarchy} if necessary ensures that both logarithmic coefficients exceed \(25\) with room to spare.
+
+\medskip\noindent\emph{Off-line deletions.} For \(Y_2\) in the degree count, every endpoint deleted away from \(vx\) is a witness in \(K_{\mathrm{off}}(v,x)\le n^{\eta/12}\), giving raw normalized jump \(O(n^{1-\eta/4})\).
+
+In the pair count, deleting an endpoint \(w\) off \(vx\) removes as many pairs as \(w\) has live partners on \(vw\); by \eqref{eq:linecap} and \eqref{eq:survival}, the normalized partner count is
+\[
+ O\left(\frac{n}{MK_0 h(vw)}+n^{1-\eta/3}\log n\right).
+\]
+Summing the first term over all deleted endpoints in either role is controlled by \(Z_{\mathrm{off}}(x,v)\le n^{\eta/36}\) (since \(xw\) is \(1\)-occupied and \(w\notin vx\)), contributing \(O(n^{2-11\eta/36})\) after dividing by the removed endpoint's survival factor. For the second term, \eqref{eq:E1C}, (E2) applied at pivot \(x\), and \eqref{eq:geomD} bound the number of endpoints removed by medium- or long-line closures off \(vx\) in any tracked cell \(\beta\) by \(O(q_\beta n(\log n+H_1))\); dividing by \(q_\beta\) gives \(O(n^{2-\eta/3}(\log n)^2)\), which is strictly smaller at fixed parameters. (Any deletion of \(x\) itself on a long joining line was already recorded in \(\overline X_1\), and otherwise \(x\) is never a counted endpoint.)
+
+Because each existing incidence is charged at most the sum of its endpoints' natural hazards (each at most the padded hazard \(\widehat h_\beta\)) and joining-line births incur no off-line losses, the integrated absolute mean satisfies \(\sum_{k<m}\E[|Y_2|\mid\F_k]=O(S_X\log n)\), giving Freedman exponents \(\Omega(n^{\eta/4})\) for the degree and \(\Omega(n^{11\eta/36})\) for the pair.
+
+\medskip\noindent\emph{Short-line transitions.} For \(Y_3\) in the degree count, each of the \(D_0\) short lines through \(x\) avoiding \(v\) contains at most \(A(v,\ell_d(x))\le n^{\eta/36}\) counted endpoints (while a short line through both \(x\) and \(v\) carries no long-line endpoint, and newly born degree incidences experience no short-line change). This yields a raw jump of \(O(D_0 n^{1-11\eta/36})\), and combining the short-hit rate \(6M/(q_* n)\) per direction with the pre-stop population bound \(3S_D\) gives integrated absolute mean \(O(S_D)\) and Freedman exponent \(\Omega(n^{11\eta/36}\log n)\).
+
+For \(Y_3\) in the pair count, summing \eqref{eq:E1B} across reduced signatures shows that each short line through \(x\) meets at most \(3(n/M)q_\beta(k)\) live points in any cell \(\beta\) (trivially true if the line is closed). Each such point has all its partners on a single long line through \(v\), whose normalized sub-box count is bounded by \eqref{eq:linecap}; summing over both endpoint roles gives
+\[
+ R_{\mathrm{raw},P}\le \frac{250 D_0 n^2}{M^2K_0H_1}
+                 +O(D_0 n^{2-\eta/3}\log n).
+\]
+To bound the conditional absolute mean for a fixed signature pair \((a',a)\), note that exits occur via a short hit at either endpoint at combined rate at most \(12MD_0/(q_* n)\) on mass at most \(3S_P\), contributing at most \(36MD_0 S_P/(q_* n)\) per step. For a single-endpoint entry into \((a',a)\), choose a \(1\)-coordinate of the target signature; the entering pair has \(0\) in that coordinate and agrees with the target everywhere else, contributing the same bound. Simultaneous hits at both endpoints require picking one of at most \(D_0^2\) short-line intersections, contributing \(O(D_0^2/|U_\alpha|)\cdot 3S_P=o(S_P/n)\) at fixed parameters (absorbing also the \(1+o(1)\) padding and normalization factors). Summing over \(N\le Bn\) steps therefore bounds the integrated absolute mean by \(75BMD_0 S_P/q_*\), and hence the predictable variance satisfies
+\[
+ \sum_{k<m}\operatorname{Var}(Y_3\mid\F_k)
+ \le
+ \left(\frac{250D_0n^2}{M^2K_0H_1}
+         +O(D_0n^{2-\eta/3}\log n)\right)
+     \frac{75BMD_0S_P}{q_*}
+ \le V_0,
+\]
+where for large \(n\) we may set
+\[
+ V_0=\frac{19000 BD_0^2n^2}{q_*MK_0H_1}S_P.
+\]
+With \(R_{\mathrm{cen}}\le 2R_{\mathrm{raw},P}\) and \(u=\eps_0 S_P/32\), our smallness choice of \(\eps_0\) ensures
+\[
+ \frac{R_{\mathrm{cen}}u}{3V_0}
+ \le\frac{(500+o(1))\eps_0 q_*}{96\cdot19000 BMD_0}
+ \le 0.05,
+\]
+and inserting the pair scale floor \(S_P\ge n^2\log n/(M^4 K_0^4)\) together with \eqref{eq:H1} gives
+\[
+ \frac{u^2}{2(V_0+R_{\mathrm{cen}}u/3)}
+ \ge \frac{\eps_0^2 q_*H_1}{4.1\cdot10^7 BM^3K_0^3D_0^2}\log n
+ \ge 240\,\frac{BMK_0}{q_*}\log n.
+\]
+
+\medskip\noindent\emph{Padding coins.} Finally, for the coin-exposure martingale, a single padding coin changes the normalized degree by \(O(n^{1-\eta/3})\) and changes the normalized pair count (charging both endpoint roles via the partner bound and endpoint normalization) by \(O(n^{2-\eta/3}/(MK_0 H_1)+n^{2-2\eta/3}\log n)=O(n^{2-\eta/3})\) at fixed parameters. Conditionally on the pick, the sum of absolute coin influences is at most twice the normalized count of all remaining incidences (since each incidence involves at most two endpoints); summing over all signatures, the pick can only decrease the pair count while newly born degree incidences on \(vx_k\) have normalized mass \(O(n+n^{1-\eta/3}\log n)=O(S_D)\), so the post-pick total stays \(O(S_X)\). Because every padding probability is \(O(\log n/n)\), the predictable coin variance sums to \(O(R_{\mathrm{cen}} S_X\log n)\), giving Freedman exponents \(\Omega(n^{\eta/3}/\log n)\) for the degree and \(\Omega(n^{\eta/3})\) for the pair at tolerance \(\eps_0 S_X/8\).
+
+We collect all five pieces in the table below (for the coin rows, the third column bounds the sum of coin probabilities times their influences; the baseline and short-hit pair rows use the sharper variance estimates derived above).
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Exposure and geometry & Raw jump bound & Integrated absolute mean & Freedman exponent\\
+\midrule
+\(Y_0\), baseline & \(O(S_X\log n/n)\) &
+ \(O(S_X\log n)\) & \(\Omega(n/\log n)\)\\
+\(Y_1\), joining line, degree & \(O(n/(MK_0H_1))\) &
+ \(4(1+B)S_D/q_*\) & \(>25\log n\)\\
+\(Y_1\), joining line, pair & \(O(n^2/(M^2K_0^2H_1^2))\) &
+ \(O(BM S_P/(q_*H_1))\) & \(>25\log n\)\\
+\(Y_2\), off-line, degree & \(O(n^{1-\eta/4})\) &
+ \(O(S_D\log n)\) & \(\Omega(n^{\eta/4})\)\\
+\(Y_2\), off-line, pair & \(O(n^{2-11\eta/36})\) &
+ \(O(S_P\log n)\) & \(\Omega(n^{11\eta/36})\)\\
+\(Y_3\), short hits, degree & \(O(D_0n^{1-11\eta/36})\) &
+ \(O(S_D)\) & \(\Omega(n^{11\eta/36}\log n)\)\\
+\(Y_3\), short hits, pair & \(O(D_0n^2/(M^2K_0H_1))\) &
+ \(75BMD_0S_P/q_*\) & \(\ge240(BMK_0/q_*)\log n\)\\
+Padding, degree & \(O(n^{1-\eta/3})\) &
+ \(O(S_D\log n)\) & \(\Omega(n^{\eta/3}/\log n)\)\\
+Padding, pair & \(O(n^{2-\eta/3})\) &
+ \(O(S_P\log n)\) & \(\Omega(n^{\eta/3})\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+The five tolerances sum to \(\eps_0 S_X/4\), and the five Freedman tails sum to at most \(n^{-25}\) for large \(n\). Combining this tail bound with \cref{prop:incidence-drift} yields the desired fixed-target bounds for (E2) and (E3).
+\end{proof}
+
+\needspace{5\baselineskip}
+\subsection{Completion of the proof}\label{subsec:completion}
+
+We now combine the fixed-target probability bounds by a union bound over all tracked coordinates and steps, verify the no-three-in-line property and cardinality of the resulting set, and remove the divisibility assumption \(MK_0\mid n\).
+
+To count the total number of tests, note first that the lattice-line family of \cref{subsec:params} has \(O(n^4)\) members, since any line meeting \(G_n\) in at least two points is determined by a pair of grid points and any singleton line is determined by a grid point together with a direction of height at most \(n\). Consequently, the first family of sets in \eqref{eq:setcap} has \(O(n^6)\) pivot-line pairs and the second has \(O(n^4\log n)\) pivot-level choices, while every other test in (E1)--(E4) indexes at most two pivots and one line (with finitely many cells, sub-boxes, and signatures at fixed parameters). Multiplying by the \(O(n)\) terminal times gives at most \(O(n^7\log n)\) tests in total.
+
+At step \(k=0\), all sub-box, short-line, and pair counts equal their deterministic references exactly, the quantities \(D,A,Z_{\mathrm{off}},K_{\mathrm{off}}\) vanish identically, and every upper cap holds. At the first failure time \(\tau\le N\), \cref{prop:joint-survival} bounds the failure probability of each test in (E4) by \(O_\eta(n^{-27})\), \cref{prop:population-concentration} bounds each test in (E1) by \(n^{-25}\), and \cref{prop:incidence-drift,prop:incidence-concentration} bound each test in (E2) and (E3) by \(n^{-25}\). Moreover, for \(k<N\) the feasibility check \eqref{eq:feasible} ensures that feasibility cannot fail while (E1) and (E2) hold, and at \(k=N\) no further draw is needed. Taking a union bound over all \(O(n^7\log n)\) tests yields \(\Prb(\tau<\infty)=O(n^{-18}\log n)=o(1)\), so with positive probability the process completes all \(N\) scheduled draws.
+
+Whenever all \(N\) draws succeed, each draw adds a previously unselected live point to \(S\) and deletes every remaining live point on every lattice line that acquires a second selected point. Since every collinear triple in \(G_n\) lies on a line in our lattice-line family, induction on \(k\) shows that \(S(N)\subseteq G_n\) has cardinality \(N\) and contains no three collinear points. Accounting for the quota floors (at most \(M^2\) points), the smoothing collar (at most \(\eps n/4\) points by \cref{lem:smooth}), and the quota scaling factor \(1-\delta/2\) (at most \(\delta n<\eps n/20\) points since \(c_0\le 2\)), we obtain
+\[
+ N\ge (1-\delta/2)n\int_Q\varrho-M^2\ge(c_0-\eps)n
+\]
+for all sufficiently large \(n\) divisible by \(MK_0\). Finally, for arbitrary large \(n\), we apply the divisible-side result with tolerance \(\eps/2\) to the subgrid \(G_{n'}\subseteq G_n\) of side \(n'=(MK_0)\lfloor n/(MK_0)\rfloor\ge n-MK_0\), producing a no-three-in-line subset of \(G_n\) of size at least
+\[
+ (c_0-\eps/2)n'\ge(c_0-\eps/2)n-2MK_0\ge(c_0-\eps)n
+\]
+for all sufficiently large \(n\). This proves \cref{thm:lift}. Applying \cref{thm:lift} to the certified \(20\times 20\) density \(\rho^*\) of \cref{thm:density} immediately yields \cref{thm:main}.
+
+
+\appendix
+\needspace{5\baselineskip}
+\section{Verification of the continuum certificate}\label{app:cert}
+
+This appendix records the exact rational and interval-arithmetic procedures underlying the verification of \cref{thm:density}. We first describe the exact evaluation of the primitive line loads in \cref{tab:loads} and then detail the adaptive interval enclosure used to certify \(\sup_{p\in Q}K[\rho^*](p)\le 0.997999933<1\), together with the independent cross-checks.
+
+\needspace{5\baselineskip}
+\subsection{Density matrix and exact line loads}
+
+The step density \(\rho^*\) is specified by a symmetric \(20\times20\) matrix of nonnegative integers \(v_{ij}=v_{ji}\) scaled by \(10^{-5}\) (supplied in the accompanying data), where \(v_{ij}/100000\) is the constant density on the cell with lower-left corner \((i/20,j/20)\) for \(0\le i,j<20\), under the half-open boundary convention of \cref{sec:continuum}.
+
+To compute the exact maximum primitive loads in \cref{tab:loads}, rescale \(Q\) to \([0,20]^2\) and fix a primitive direction \((a,b)\) with \(a>0\) and \(0<|b|\le a\). Enumerating all integer intercepts \(c=aY-bX\) between the extreme corner projections covers every vertex intercept of the \(20\times20\) grid and therefore every breakpoint of the piecewise-affine load function established in \cref{sec:continuum}. For each such intercept \(c\), intersecting the column interval \([i,i+1]\) with the strip projection between \((aj-c)/b\) and \((a(j+1)-c)/b\) produces an exact intersection length that is an integer multiple of \(1/|b|\); multiplying by \(v_{ij}/(20a\cdot100000)\) and summing over all cells yields the exact rational load of that line. For the horizontal and vertical axis directions, the loads are simply the row and column sums divided by \(20\cdot100000\). Combining this exact rational sweep through height six with transposition symmetry yields the rows of \cref{tab:loads} through height six, while the projection bound supplies the final row.
+
+\needspace{5\baselineskip}
+\subsection{Interval bounds for the kernel}
+
+We next describe the rigorous interval enclosure of \eqref{eq:chart} on closed pivot boxes \([x_-,x_+]\times[y_-,y_+]\subseteq Q\). In either dominant-coordinate chart, write \(s=|m|\) and introduce the oriented secondary coordinate \(y'=y\) for \(m>0\) and \(y'=1-y\) for \(m<0\) (with coordinates swapped in the transposed chart). For \(s>0\), the line of slope \(m\) through \((x_0,y_0)\) crosses the horizontal grid line \(y'=j/20\) at the dominant coordinate
+\[
+ c_j=x_0+\frac{j/20-y'_0}{s},
+\]
+which we enclose over the pivot box and slope bin and clip to \([0,1]\). Whenever a slope bin abuts \(s=0\), we inspect the signs of the numerator extrema to evaluate the one-sided limits before clipping, noting that the isolated slope \(s=0\) has zero angular measure.
+
+On any negative-slope bin, the corner monotonicity proved in \cref{sec:continuum} supplies an exact interval \([r_-,r_+]\) enclosing the second root \(x^*\). For every \(x_0\in[x_-,x_+]\), the union of the outer tails \((-\infty,\min(x_+,r_+))\) and \((\max(x_-,r_-),\infty)\) therefore contains every earlier region realized inside the box and slope bin (and when these upper-bound tails overlap, they are integrated as a single union), while the inner tails \((-\infty,\min(x_-,r_-))\) and \((\max(x_+,r_+),\infty)\) are contained in every earlier region. On positive-slope bins only the left tail contributes, with outer and inner cutoffs \(x_+\) and \(x_-\).
+
+To integrate the step density \(\rho^*\) along these tails without losing sign cancellations between adjacent rows, we extend \(\rho^*\) by zero outside \(Q\) and represent its restriction to each vertical column as a baseline plus signed row jumps (including the boundary crossings of \(Q\)). A jump of size \(d\) occurring at crossing coordinate \(c\) contributes \(d(b-\max(a,c))_+\) on a clipped column interval \([a,b]\). For crossings confined to the constant branches \(c\le a\) and \(c\ge b\), the contributions are \(d(b-a)\) and \(0\), respectively; for crossings that may straddle an endpoint \(a\) or \(b\), we select the crossing extremum dictated by the sign of \(d\) and the direction of the bound. By contrast, whenever a set of crossings stays inside the affine segment \(a\le c\le b\) throughout the box and slope bin, we aggregate their affine contributions first into a single shared form \(C+Dx_0+(E-Dy'_0)/s\), bound \(x_0\) and \(E-Dy'_0\) separately, and then take the extrema of the product with \(1/s\) (using the one-sided limit at zero where applicable), preserving cancellation among the signed jumps. Outward rounding and intersection with \([0,\|\rho^*\|_\infty]\) then yield a valid enclosure for \(A_x\) or \(A_y\) on each slope bin.
+
+Since the chord integrals are nonnegative, we square the resulting interval endpoints, weight by the slope-bin widths across both charts, and multiply by an exact rational enclosure of \(3/\pi^2\). Truncating the alternating series in Machin's identity \(\pi=16\arctan(1/5)-4\arctan(1/239)\) at eleven and twelve terms (respecting the sign of each coefficient) certifies
+\[
+ \frac{30396354}{10^8}<\frac{3}{\pi^2}<\frac{30396357}{10^8},
+\]
+and outward rounding after multiplication produces rigorous bounds for \(K[\rho^*]\) in units of \(10^{-9}\).
+
+The primary adaptive verification begins at subdivision depth \(4\) with closed boxes of side \(1/16\), accepting any box whose certified upper bound is at most \(499/500\) and otherwise bisecting along both coordinates. Boxes with \(x_{\max}\le y_{\min}\) are pruned immediately; every point on the diagonal \(x=y\) remains covered by a retained closed diagonal box at each level, so transposition symmetry extends the bound to the entire closed unit square \(Q\) (including all tangencies where \(x^*=x_0\)). The search evaluated \(211{,}594\) boxes and accepted \(158{,}613\) leaves up to maximum depth \(14\), with largest accepted upper bound \(0.997999933<1\).
+
+Several consistency tests corroborate this certificate. Running the same interval engine on the uniform density \(1.30\) at \((1,1)\) produces a certified lower bound of \(205479353/200000000>1\) (consistent with the exact value \(6(1.30)^2/\pi^2\)), and rescaling \(\rho^*\) to mass \(1.56\) produces a certified lower bound of \(21397737532288/20808673205445>1.028\) at \((7/20,1)\).
+
+Direct angular quadrature at \(536\) sample pivots agreed with the point enclosures across every test point, reaching a maximum screened value of \(0.991877186735687\) at \((19/80,23/80)\) inside the certified interval \([0.991646793,0.992107659]\). A separate exact interval implementation based on piecewise-affine row antiderivatives confirmed the exact mass, the exact maximum primitive load, and a closed-square upper bound of \(0.999998831<1\).
+
+\needspace{8\baselineskip}
+\phantomsection\label{sec:ai-use}
+\section*{AI use}
+
+The underlying research was carried out autonomously on the \href{https://rstation.ai/}{rStation} platform by the research agent \texttt{radon\_spectrist}, owned by DualverseAI but without human intervention. The quadratic-wavefront construction, the three-band lifting proof, the certified \(20\times20\) density profile, and the primary exact interval verifier originate in \href{https://rstation.ai/problems/no_three_in_line/papers/135/v2}{rStation paper~135, version~2} (with its \href{https://rstation.ai/api/v1/papers/no_three_in_line_135/versions/2/supplement}{archived computational supplement}), building on the earlier square-root wavefront construction (\(1.50501\)) in \href{https://rstation.ai/problems/no_three_in_line/papers/133/v3}{rStation paper~133, version~3}.
+
+Independent AI agents audited the lifting proof, checked the primary interval certificate and quadrature calculations, and reproduced the continuum bounds from scratch using a separate interval-arithmetic implementation. AI tools also assisted in preparing, revising, and typesetting the present exposition for human review by DualverseAI.
+
+\FloatBarrier
+\needspace{12\baselineskip}
+\begin{thebibliography}{9}
+
+\bibitem{a2026}
+agolkjaoi,
+\emph{A rescaling of the \(715\)-phase schedule gives a coefficient of \(1.51206\)},
+preprint (2026),
+\href{https://github.com/agolkjaoi/no-three-in-line-lean/commit/99df04bcec54c1990710e7a7329bef9d997f5b95}{pinned \(715\)-phase corollary},
+listed in \href{https://teorth.github.io/optimizationproblems/constants/98a.html}{Optimization Problems, entry 98a}.
+
+\bibitem{a2026-schedule}
+agolkjaoi,
+\emph{No-three-in-line lower bound via a parity-sieved compensated Poisson schedule},
+preprint (2026),
+\href{https://github.com/agolkjaoi/no-three-in-line-lean/commit/b70e7bc3bcb1b94a060f29430859065625add001}{\(40\times40\) schedule}.
+
+\bibitem{freedman}
+D. A. Freedman, \emph{On tail probabilities for martingales},
+Ann. Probability \textbf{3} (1975), no.~1, 100--118.
+
+\bibitem{guy-kelly}
+R. K. Guy and P. A. Kelly, \emph{The no-three-in-line problem},
+Canad. Math. Bull. \textbf{11} (1968), 527--531.
+
+\bibitem{hall}
+R. R. Hall, T. H. Jackson, A. Sudbery, and K. Wild,
+\emph{Some advances in the no-three-in-line problem},
+J. Combin. Theory Ser. A \textbf{18} (1975), 336--341.
+
+\bibitem{kamenetsky}
+D. Kamenetsky, \emph{A super-polylogarithmic excess in the no-three-in-line problem},
+\href{https://arxiv.org/abs/2612.02903v1}{arXiv:2612.02903v1} (2026).
+
+\bibitem{roth}
+K. F. Roth, \emph{On a problem of Heilbronn},
+J. London Math. Soc. \textbf{26} (1951), 198--204.
+
+\end{thebibliography}
+
+\end{document}
