@@ -1,0 +1,26 @@
+PASS certificate format, JSON digests, source identities, symmetries, non-flat clock triangles, and exact stage mass
+PASS exact grid-crossing geometry self-tests (344 cases)
+PASS non-flat clock triangles: 18432, flat: 0
+Independent exact audit of the p=17, K=96 certificate
+Status: PASS
+Certificate file: m85_p17_cert_final_96.dat
+Header: (96, 17, 1, 4, 1, 100000, 1000000)
+Rows: 1 header + 96 x0 + 96 r1 + 97 clock = 290 lines
+Certificate SHA-256: 127c4572142f9c31c8d2f7108703abc0988fb321e1c0295275a39b2cf9283e3b
+Stage 0 mass: 134946167/921600000
+Stage 1 mass: 327597083/230400000
+Total mass: 1445334499/921600000
+Non-flat clock triangles: 18432 of 18432, flat=0, minimum vertex-value spread=1685
+Symmetry and clock identity: x0, r1, and t96 are transpose-symmetric; final clock equals both source JSON clock grids; final x0 is the exact 99985/100000 floor-polish and final r1 equals the source table.
+m85 JSON raw SHA-256: 5eda515a6747eabe1d6c8d382d9292308f7856260658a39e8881cc68cf274809
+m85 JSON canonical SHA-256: c7f65d359a7785de8966b4c534c7c41cf9ced3d107bd30e69739b4aaa8472106
+m83 JSON raw SHA-256: c112c0fdc2bf2a9900d65627df63fda54633652aaa5cb84c72985b2e1275a8fd
+m83 JSON canonical SHA-256: 73dcda17e29c920372992151fa7b720d4f0ccf3c614dbf8bbeb5f5faa5581cb5
+Source copies checked: m85_p17_cert_final_96.dat, m85_p17_winner_96.json, and m83_p17_winner_96.json.
+Directions swept: mono=220 signed primitive directions through height 40; balanced=164 signed primitive directions through height 8.
+Line offsets swept: mono=853852; balanced=131876.
+Monochromatic Stage 0 maximum: 71959657/36000000 at (-3,5), q=-175, offset=-175/96; (3,-5), q=175, offset=175/96; tail for all remaining heights: 34564179/65600000; certified upper bound: 71959657/36000000.
+Monochromatic Stage 1 maximum: 340845733/614400000 at (-4,1), q=-91, offset=-91/96; (4,-1), q=91, offset=91/96; tail for all remaining heights: 785628871/6297600000; certified upper bound: 340845733/614400000.
+Balanced total maximum: 2499/1250 at (-1,0), q=-96, offset=-1; (-1,0), q=-95, offset=-95/96; (0,-1), q=95, offset=95/96; (0,-1), q=96, offset=1; (0,1), q=-96, offset=-1; (0,1), q=-95, offset=-95/96; (1,0), q=95, offset=95/96; (1,0), q=96, offset=1; tail for all remaining heights: 3663673/5760000; certified upper bound: 2499/1250.
+Tail proof: for height h=max(|a|,|b|), partition the line by columns when |a|=h and by rows when |b|=h. Each crossed strip contributes at most its strip maximum times 1/(K*h). Transpose symmetry makes row-maximum and column-maximum sums equal. Therefore the exact column-max sum divided by K*(H+1) bounds every omitted height h>=H+1.
+All finite maxima and infinite-tail bounds are strictly below 2.

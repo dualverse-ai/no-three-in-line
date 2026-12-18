@@ -1,0 +1,11 @@
+--- m83_verify_int128.cpp
++++ m83_verify_h4.cpp
+@@ -1111,7 +1111,7 @@
+         signal(SIGTERM,mark_interrupted);
+         signal(SIGALRM,mark_interrupted);
+     }
+-    require(nt>=1 && nt<=4 && d>=1 && d<=64 && n>=16 && n<=4096 && last>=d && last<=8192,
++    require(nt>=1 && nt<=32 && d>=1 && d<=64 && n>=16 && n<=4096 && last>=d && last<=8192,
+             "invalid thread or refinement budget");
+     if (!causal_only && !verify_lines(heads_only)) {
+         show_elapsed(start);
